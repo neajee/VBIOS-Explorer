@@ -1,3 +1,4 @@
+import {integrateFalconCode} from './falcon-code-inventory.js';
 import {integrateInitInventory} from './init-inventory-r7.js';
 import {integrateImageInventory} from './image-inventory-r7.js';
 import {integrateCorpusFields} from './corpus-fields-r5.js';
@@ -87,4 +88,4 @@ function integrateGp104PowerBase(report,input){
  }catch(error){return {...report,powerAudit:{status:'skipped',reason:String(error.message||error)},warnings:[...report.warnings,'GP104 补充解码未启用：'+String(error.message||error)]};}
 }
 
-export function integrateGp104Power(report,input){const b=input instanceof Uint8Array?input:new Uint8Array(input);const base=integrateGp104PowerBase(report,b);return integrateImageInventory(integrateInitInventory(integrateCorpusFields(base,b),b),b);}
+export function integrateGp104Power(report,input){const b=input instanceof Uint8Array?input:new Uint8Array(input);const base=integrateGp104PowerBase(report,b);return integrateFalconCode(integrateImageInventory(integrateInitInventory(integrateCorpusFields(base,b),b),b),b);}

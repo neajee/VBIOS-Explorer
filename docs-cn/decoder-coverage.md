@@ -44,3 +44,7 @@
 ## 4.0.10 Pascal 时钟域与显存频率表
 
 三份 GP104 实际 ROM 的 C v2 时钟域表均为 0x10/7/9/9（版本、表头、记录、数量），编程表均为 0x10/8/5 或 13/30，均有 4 个三字节从时钟项、1 个两字节 VFE 项。按 nvgpu bios.h、clk_prog.c 解码主从索引、频率、带符号偏移、PLL/FLL、VFE 引用；时钟 HAL 2 的物理域名称仍待独立确认，不套用其他架构。显存频率 0x11 按 NVIDIA MemoryClockTable 公开规范解码读写设置、Strap 时序索引、对齐、MRS7 与 VrefC；原始记录保留。P-State 0xFF 为跳过项，不再输出其无效时钟。三份样本中华素片存在 Level 13，而另两份此记录为 FF。物理 GDDR5X CL 等周期尚未确认，不把控制字直接命名为时序。真实 ROM 不提交仓库。
+
+## Falcon 指令预览与横排记录
+
+依据 [envytools falcon.c](https://github.com/envytools/envytools/blob/master/envydis/falcon.c)（MIT，保留版权许可，源 blob e0115b7ab9439f8ef894166e64860254c68f38f1）的有序 opcode mask 构建候选 FUC5 静态助记符及部分操作数解码器。只对已验证边界的 GP104 PRE_OS/DEVINIT 非安全段和匹配入口特征进行预览，最多 128 条，未知指令停止；不反编译为 C、不执行、不解密、不验证签名。v3 段范围按 Nova-core 定义核查，未知 v6 仅展示头声明长度。横排记录使用稳定稀疏矩阵、32 列/80 行分页，表头和单条记录仍可从选择器访问。

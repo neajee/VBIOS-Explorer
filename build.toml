@@ -1,0 +1,10 @@
+# Optional local build pipeline: python scripts/build.py
+[project]
+name = "VBIOS-Explorer"
+node_minimum = "22.12.0"
+
+[build]
+install = ["npm", "install", "--no-audit", "--no-fund"]
+test = ["npm", "test"]
+bundle = ["npm", "run", "build"]
+artifact = "dist/index.html"

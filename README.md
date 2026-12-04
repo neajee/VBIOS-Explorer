@@ -1,5 +1,9 @@
 # VBIOS Explorer
 
+[English](README.md) · [简体中文](docs-cn/README.md) · [Security](SECURITY.md)
+
+[![CI](https://github.com/neajee/VBIOS-Explorer/actions/workflows/ci.yml/badge.svg)](https://github.com/neajee/VBIOS-Explorer/actions/workflows/ci.yml)
+
 A lightweight, open-source GPU VBIOS workbench built with **React, JavaScript, and Vite**. Analyze firmware locally in your browser, with no account, backend, or ROM uploads. The production build is a single self-contained HTML file.
 
 ## Features
@@ -24,18 +28,27 @@ npm run build
 
 Open `dist/index.html` directly in a modern browser after building, or serve the `dist/` directory with a static hosting service. CI uploads the built HTML as a workflow artifact when the workflow succeeds. No CDN assets are required at runtime.
 
+## TOML build and deployment
+
+The standard build is `npm run build`. Optionally run `python scripts/build.py` (Python 3.11+) to execute the pipeline defined in [build.toml](build.toml), including dependency installation, tests, and the single-file build. Use `--skip-install` to reuse installed dependencies.
+
+[netlify.toml](netlify.toml) specifies the Netlify build command and publish directory. Hosting requires separate setup; GitHub Pages is not enabled by this configuration. See the [Chinese build guide](docs-cn/build.md).
+
 ## Project structure
 
 ```text
 src/
-  core/         ROM parser, subtable decoders, demo, worker, comparison
+  core/         ROM parser, subtable decoders, worker, comparison
   components/   React field table, hex inspector and ROM comparison
   i18n/         UI translations and decoder terminology
   App.jsx       application state, file import and navigation
   main.jsx      React entry point
   styles.css    responsive theme
-tests/          parser regression tests
-scripts/        single-file build verification
+tests/          regression tests and test-only fixtures
+scripts/        TOML build runner and single-file verification
+docs-cn/        Chinese documentation
+build.toml      local build pipeline
+netlify.toml    Netlify deployment configuration
 ```
 
 ## Scope and safety
@@ -44,11 +57,18 @@ This is a read-only research tool, not a flashing utility, signature verifier, o
 
 ROM bytes stay in memory; only language and theme preferences are stored locally. The production HTML includes a restrictive CSP. See [SECURITY.md](SECURITY.md) for limitations.
 
-## References
+## Related projects & acknowledgements
 
-- [NVIDIA open-gpu-doc](https://github.com/NVIDIA/open-gpu-doc)
-- [Envytools](https://github.com/envytools/envytools)
-- [Nouveau BIOS parser](https://github.com/torvalds/linux/tree/master/drivers/gpu/drm/nouveau/nvkm/subdev/bios)
-- [Linux Nova VBIOS documentation](https://docs.kernel.org/gpu/nova/core/vbios.html)
+Thanks to the independent GPU firmware and Linux graphics communities for their public documentation and research.
+
+| Project | Maintainer / community | Relevance |
+| --- | --- | --- |
+| [envytools](https://github.com/envytools/envytools) | [@envytools](https://github.com/envytools) | `nvbios`, `rnndb`, hardware documentation and ROM decoding |
+| [open-gpu-doc](https://github.com/NVIDIA/open-gpu-doc) | [@NVIDIA](https://github.com/NVIDIA) | Official public BIT and hardware specifications |
+| [Nouveau BIOS parsers](https://github.com/torvalds/linux/tree/master/drivers/gpu/drm/nouveau/nvkm/subdev/bios) | [Nouveau community](https://nouveau.freedesktop.org/) | Version-specific memory, clock, display and initialization tables |
+| [Nova-core VBIOS documentation](https://docs.kernel.org/gpu/nova/core/vbios.html) | Linux Nova community | Modern VBIOS and Falcon firmware lookup; not a Pascal layout specification |
+
+These are references, not bundled dependencies or endorsements. Each upstream project retains its own license. See [decoder coverage](docs-cn/decoder-coverage.md).
+
 
 Existing repository license: Apache-2.0. See [LICENSE](LICENSE). Upstream projects retain their own licenses. The migrated decoder is based on public layout references; review provenance and compatibility before incorporating upstream source code.

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseROM} from '../src/core/parser.js';
-import {demoROM} from '../src/core/demo.js';
+import {createTestROM} from './fixtures/rom.js';
 import {decodeRomText} from '../src/core/decoders.js';
 import {compareFields,countDifferent} from '../src/core/compare.js';
-test('synthetic ROM parses BIT and PCI',()=>{const r=parseROM(demoROM());assert(r.fields.some(f=>f.key==='PCI ID'&&f.value.includes('0x10DE')));assert(r.fields.some(f=>f.key==='BIT 版本'));assert(r.fields.some(f=>f.key==='VBIOS 版本'));assert(r.fields.length>30);});
+test('synthetic ROM parses BIT and PCI',()=>{const r=parseROM(createTestROM());assert(r.fields.some(f=>f.key==='PCI ID'&&f.value.includes('0x10DE')));assert(r.fields.some(f=>f.key==='BIT 版本'));assert(r.fields.some(f=>f.key==='VBIOS 版本'));assert(r.fields.length>30);});
 test('CRLF and UTF-8 decoding preserve real content',()=>{const a=decodeRomText(new TextEncoder().encode('GP104\r\nBoard\r\n'));assert.equal(a.text,'GP104\nBoard');assert.equal(decodeRomText(new TextEncoder().encode('显卡')).text,'显卡');});
-test('invalid size and truncated ROM',()=>{assert.throws(()=>parseROM(new Uint8Array()));for(let n=1;n<256;n++){const r=parseROM(demoROM().slice(0,n));assert(Array.isArray(r.warnings));}});
-test('mutated synthetic ROMs do not throw',()=>{let seed=1234;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed;};for(let i=0;i<250;i++){const b=demoROM();for(let j=0;j<8;j++)b[rnd()%0x500]=rnd()&255;assert.doesNotThrow(()=>parseROM(b));}});
+test('invalid size and truncated ROM',()=>{assert.throws(()=>parseROM(new Uint8Array()));for(let n=1;n<256;n++){const r=parseROM(createTestROM().slice(0,n));assert(Array.isArray(r.warnings));}});
+test('mutated synthetic ROMs do not throw',()=>{let seed=1234;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed;};for(let i=0;i<250;i++){const b=createTestROM();for(let j=0;j<8;j++)b[rnd()%0x500]=rnd()&255;assert.doesNotThrow(()=>parseROM(b));}});
 test('comparison preserves repeated field names',()=>{const f=value=>({group:'X',key:'Y',value});assert.equal(compareFields({fields:[f('1'),f('2')]},{fields:[f('1'),f('3')]}).length,1);assert.equal(countDifferent(new Uint8Array([1,2]),new Uint8Array([1,3,4])),2);});

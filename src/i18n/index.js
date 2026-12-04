@@ -1,7 +1,7 @@
 // UI keys are independent of the parser's legacy Chinese report schema.
 export const labels={
  title:['GPU firmware workbench','GPU 固件工作台'],
- open:['Open ROM A','导入 ROM A'],compare:['Open ROM B','导入 ROM B'],demo:['Demo','演示'],export:['Export JSON','导出 JSON'],
+ open:['Open ROM A','导入 ROM A'],compare:['Open ROM B','导入 ROM B'],export:['Export JSON','导出 JSON'],
  light:['Light','浅色'],dark:['Dark','深色'],readonly:['Local · Read-only','本地 · 只读'],loading:['Analyzing ROM…','正在解析 ROM…'],
  empty:['Drop a ROM here or choose a file','拖放 ROM 或选择文件'],hint:['.rom / .bin / .bios / .dat · up to 32 MiB per file','单文件最大 32 MiB'],
  none:['Not loaded','未导入'],field:['Field','字段'],value:['Decoded value','解析值'],offset:['File offset','文件偏移'],note:['Description','说明'],
@@ -10,7 +10,6 @@ export const labels={
  noResults:['No matching fields','没有匹配字段'],rows:['Rows','条目'],jump:['Jump','跳转'],find:['Find bytes','查找字节'],inspect:['Byte inspector','字节检查器'],
  noByte:['Select a byte to inspect it','点击字节查看'],noDiff:['No differences in this view','当前视图没有差异'],needB:['Load ROM B to compare','导入 ROM B 进行比较'],
  diffFields:['Changed fields','不同字段'],diffBytes:['Different bytes','不同字节'],byteDiff:['Byte differences','字节差异'],invalid:['Invalid address or byte pattern','地址或字节格式无效'],notFound:['Byte sequence not found','未找到字节序列'],
- synthetic:['Synthetic demo only; not a real or flashable ROM.','合成演示，非真实固件，不可刷写。'],
  disclaimer:['A valid pointer or checksum is not proof of authenticity or physical GPU capability.','有效指针或校验和不代表固件真实可信，也不代表实际硬件能力。'],
  partial:['English interface; some legacy decoder descriptions remain in Chinese.','解析结果保留原始语义，英文词条仍在扩充。'],
  failed:['Import failed','导入失败'],size:['Choose a file between 1 byte and 32 MiB.','请选择 1 字节至 32 MiB 的文件。'],

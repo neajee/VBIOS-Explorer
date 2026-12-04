@@ -1,3 +1,5 @@
+import {findEmbeddedLegacy} from './container-r6.js';
+import {integrateGp104Power} from './gp104-power-integration.js';
 import {hex,validSize} from './format.js';
 import {decodeToken,decodeBoardTables} from './decoders.js';
 import {parseImage} from './pci.js';
@@ -5,7 +7,7 @@ import {createAddressSpace} from './address.js';
 import {decodeDcbPaths,decodeModernFalcon} from './structures.js';
 /* Read-only NVIDIA option ROM parser. Offsets are file-relative in exported records. */
 const tokenNames={B:'BIOS 信息',M:'显存配置',P:'性能 / 功耗',I:'初始化脚本',U:'显示控制',d:'DisplayPort',p:'Falcon 固件',S:'字符串',C:'时钟',D:'面板',L:'LVDS',T:'TMDS',V:'虚拟 Strap',c:'32-bit 指针',A:'DAC','2':'I2C',N:'空操作',x:'MXM 模块配置',u:'UEFI 驱动数据',i:'内部信息（部分识别）',R:'桥接固件'};
-export function parseROM(bytes,name='ROM'){
+function parseROMBase(bytes,name='ROM'){
  if(!validSize(bytes?.byteLength)) throw new RangeError('ROM size must be 1 byte to 32 MiB');
  const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes), n=b.length, fields=[], warnings=[], images=[];
  const ok=(o,l=1)=>Number.isSafeInteger(o)&&Number.isSafeInteger(l)&&o>=0&&l>=0&&o+l<=n;
@@ -17,6 +19,8 @@ export function parseROM(bytes,name='ROM'){
  let base=0,legacy=null;
  if(sig(0,[78,86,71,73])&&ok(0,16)){const ver=(u32(4)>>>8)&255, fixed=(u32(4)>>>16)&0x7fff,total=u32(8)&0xfffff;let at=null;if((ver===1||ver===2)&&ok(fixed+4,4))at=u32(fixed+4);if(ver===3&&ok(total,4)){const dir=u32(total)+4096;if(sig(dir,[82,70,82,68])&&ok(dir+8,4))at=u32(dir+8);}add('PCI / UEFI','IFR 头版本',ver,4,4,'Nova-core IFR 规范');if(at!==null&&at%4===0&&sig(at,[85,170])){base=at;add('PCI / UEFI','PCI ROM 起点','已定位',0,4,'IFR 引导头指向 PCI ROM',at,'Nova-core VBIOS');}else warn('IFR 头已识别，但 PCI ROM 起点未验证');}
 
+ const embedded=base===0?findEmbeddedLegacy(b):null;
+ if(embedded){base=embedded.base;add('PCI / UEFI','嵌入式 Legacy 起点',hex(base,6),base,2,'PCI/EFI/NPDS 链及 BIT 校验通过',base);}
  for(let i=0;i<64&&ok(base,0x1a);i++){
   const info=parseImage({b,ok,u16,u32,sig,add,warn},base,i);
   if(!info)break;images.push(info);if(info.type===0&&!legacy)legacy=info;
@@ -61,3 +65,6 @@ export function parseROM(bytes,name='ROM'){
  add('显存配置','实际显存容量','无法仅凭本解析确定',null,0,'需要硬件寄存器、颗粒规格或运行时检测');add('显存配置','实际位宽 / 通道','未检测',null,0,'ROM 文件无法证明 Fuse 和 PCB 走线状态');
  if(fields.length>=20000)warn("字段超过 20000 项，报告已截断；可使用十六进制查看完整文件。");return {name,size:n,fields,warnings,images};
 }
+
+// Supplemental readers retain the original report shape and file-relative offsets.
+export function parseROM(bytes,name='ROM'){return integrateGp104Power(parseROMBase(bytes,name),bytes);}

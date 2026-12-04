@@ -21,7 +21,7 @@ export function tableIdentity(f){
  else {
   const indexed=first.match(/^(.+?)\s+#?(\d+)$/);
   if(indexed){title=indexed[1];record='Entry '+indexed[2];}
-  else if(parts.length>1&&/^(?:Entry|Variable|Equation|Relation|条目|档位|配置)\s+#?\d+/.test(parts[1])){record=parts[1];leaf=parts.slice(2).join(' · ')||parts[1];}
+  else if(parts.length>1&&/^(?:Entry|Variable|Equation|Relation|Violation|条目|档位|配置)\s+#?\d+/.test(parts[1])){record=parts[1];leaf=parts.slice(2).join(' · ')||parts[1];}
   else if(parts.length>1&&/^Header$|^表头$/.test(parts[1]))leaf=parts.slice(2).join(' · ')||parts[1];
   else if(/^(?:GPIO|DCB Path|PLL|Falcon|脚本|风扇)\s*#?\d+/.test(first)){title=first.replace(/\s*#?\d+.*$/,'');record=first;leaf=parts.slice(1).join(' · ')||first;}
   if(title==='显存信息表'&&indexed)record='Entry '+indexed[2];

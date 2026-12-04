@@ -36,3 +36,7 @@
 ## GP104 多镜像地址映射修复 (4.0.6)
 
 依据 [Nouveau nvbios_addr](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/nouveau/nvkm/subdev/bios/base.c)：低地址相对 Legacy 镜像，高地址从首个 0xE0 镜像映射，跳过 EFI；所有输出偏移仍为文件位置。两种真实 GP104 样本布局的 Legacy 长度为 0xF200，首个扩展镜像位于 0x20400 或 0x20C00。32 个非空 BIT P 指针的表头经本地二进制检查确认；真实 ROM 不入库。补充 Pascal VFE 七字节表头、PSI 空表、短电压策略记录、vP-State 0x20 频率比例和 Falcon 目录描述符元数据。P-State 0x50 的记录布局基于样本交叉核对，频率字段参考 0x60 定义，只标为候选，不当成已验证的硬件参数。
+
+## 4.0.9 私有字段：VFE、功耗管理
+
+参考 NVIDIA nvgpu [bios.h](https://github.com/OE4T/linux-nvgpu/blob/patches-rel-36/drivers/gpu/nvgpu/include/nvgpu/bios.h)、[vfe_var.c](https://github.com/OE4T/linux-nvgpu/blob/patches-rel-36/drivers/gpu/nvgpu/common/pmu/perf/vfe_var.c)、[vfe_equ.c](https://github.com/OE4T/linux-nvgpu/blob/patches-rel-36/drivers/gpu/nvgpu/common/pmu/perf/vfe_equ.c)、[pwrdev.c](https://github.com/OE4T/linux-nvgpu/blob/patches-rel-36/drivers/gpu/nvgpu/common/pmu/pmgr/pwrdev.c)、[pwrpolicy.c](https://github.com/OE4T/linux-nvgpu/blob/patches-rel-36/drivers/gpu/nvgpu/common/pmu/pmgr/pwrpolicy.c)，并对照 [VIX structure.py](https://github.com/Panchovix/nvidia-vbios-vix-editor/blob/main/src/nvidia_vbios/rom/structure.py) 浮点表示及 [tables.py](https://github.com/Panchovix/nvidia-vbios-vix-editor/blob/main/src/nvidia_vbios/rom/tables.py) 限制单位。独立实现 0x30 VFE 已知变量/方程类型、IEEE 754 范围和系数、比较与索引，定点类型保留编码，不计算实际运行状态。功耗策略显示 W/A、按目录索引提取 TGP、新增违规记录数组（实际 GP104 13×13 B）。功率传感器 0x20 I2C 类型按 Q8.8 解码采样电阻。三个样本字节级核对 TGP 90/180/217 W，VFE 温度范围 0–105°C。真实 ROM 不上传。未知关系和违规记录仍是原始数据，不推测语义。

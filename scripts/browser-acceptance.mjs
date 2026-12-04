@@ -29,8 +29,17 @@ try{
  assert.equal(new URL(page.url()).protocol,'file:');
  await page.locator('.empty').waitFor();
  assert.equal(await page.getByRole('button',{name:/^Demo$|^演示$/}).count(),0);
+ assert.equal(await page.locator('aside .sym').count(),0);
+ assert.equal(await page.locator('header .chips').count(),0);
+ assert.equal(await page.locator('header .import-action').count(),0);
+ assert.equal(await page.getByRole('button',{name:'导入 ROM',exact:true}).count(),1);
+ assert.equal(await page.getByRole('button',{name:'导出 JSON',exact:true}).count(),0);
  await load(0,0);
  await rows().first().waitFor({timeout:15000});
+ assert.equal(await page.locator('header .import-action').count(),1);
+ assert.equal(await page.getByRole('button',{name:'导入对比 ROM',exact:true}).count(),0);
+ await nav('BIOS 对比').click();
+ await page.getByRole('button',{name:'导入对比 ROM',exact:true}).waitFor();
  await nav('BIT 数据表').click();
  await rows().first().waitFor();
  await openCount(0,'v3 default: all details collapsed');
@@ -42,6 +51,8 @@ try{
  const selectedKey=await page.locator('tr.frow.open td').first().textContent();
  await theme().click();
  await openCount(1,'theme switch preserves expansion');
+ assert.equal(await page.locator('.nav.active').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
+ assert.equal(await page.locator('.nav:not(.active)').first().evaluate(el=>getComputedStyle(el).color),'rgb(245, 245, 245)');
  await page.locator('header select').selectOption('en');
  await openCount(1,'English switch preserves expansion');
  await page.locator('header select').selectOption('zh');
@@ -91,6 +102,9 @@ try{
  await load(1,1);
  await page.locator('.nav.active').filter({hasText:'BIOS 对比'}).waitFor({timeout:15000});
  await page.locator('.cards').waitFor();
+ await page.getByRole('button',{name:'更换对比 ROM',exact:true}).waitFor();
+ assert.equal(await page.locator('.compare-file').count(),2);
+ console.log('PASS: minimal import toolbar, text-only white navigation, contextual comparison import');
  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'导出 JSON',exact:true}).click()]);
  assert.equal(download.suggestedFilename(),'vbios-report.json');
  const report=JSON.parse(await readFile(await download.path(),'utf8'));

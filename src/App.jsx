@@ -6,7 +6,6 @@ import Fields from './components/Fields.jsx';
 import HexView from './components/HexView.jsx';
 import Compare from './components/Compare.jsx';
 const pref=(key,fallback)=>{try{return localStorage.getItem(key)||fallback;}catch{return fallback;}};
-const icons={'概览':'⌂','PCI / UEFI':'▤','BIT 数据表':'▦','BIOS 信息':'ℹ','板卡配置':'▣','时钟配置':'◷','显存配置':'▧','显示接口':'▭','初始化 / Falcon':'⌘','性能 / 功耗':'ϟ','性能档位':'▲','电压':'⚡','温控 / 风扇':'✲','功耗预算':'W','Falcon 微码':'⌬','未解码数据':'?','十六进制':'#','BIOS 对比':'⇄'};
 const sections=[[null,['概览']],['resultGroup',pages.filter(p=>!['概览','十六进制','BIOS 对比'].includes(p))],['toolsGroup',['十六进制','BIOS 对比']]];
 const optional=new Set(['性能档位','电压','温控 / 风扇','功耗预算','Falcon 微码']);
 const kib=n=>(n/1024).toFixed(1)+' KiB';
@@ -52,18 +51,16 @@ export default function App(){
  return <div className="app" onDragEnter={e=>{if(Array.from(e.dataTransfer.types).includes('Files')){e.preventDefault();dragDepth.current++;setDragging(true);}}} onDragOver={e=>e.preventDefault()} onDragLeave={()=>{dragDepth.current=Math.max(0,dragDepth.current-1);if(!dragDepth.current)setDragging(false);}} onDrop={onFiles}>
   <header>
    <div className="brand"><div className="logo">V</div><div><strong>VBIOS Explorer</strong><div className="sub">{lang==='zh'?'NVIDIA 固件语义解析器 · 只读':'NVIDIA firmware explorer · Read-only'}</div></div></div>
-   <button className="primary" title="Ctrl+O" onClick={()=>refA.current?.click()}>＋ {t('open')}</button>
-   <button onClick={()=>refB.current?.click()}>{t('compare')}</button>
-   <div className="chips">{[['A',a],['B',b]].map(([slot,rom])=><div key={slot} className={'chip'+(rom?'':' none')} title={rom?.name||''}><b>{slot}</b><span>{rom?rom.name+' · '+kib(rom.bytes.length):t('none')}</span></div>)}</div>
+   {a&&<button className="primary import-action" title="Ctrl+O" onClick={()=>refA.current?.click()}>{t('open')}</button>}
    <div className="grow"/>
    <select aria-label="Language" value={lang} onChange={e=>setLang(e.target.value)}><option value="en">English</option><option value="zh">简体中文</option></select>
    <button className="ghost" onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{t(theme==='dark'?'light':'dark')}</button>
-   <button disabled={!a} onClick={exportJson}>{t('export')}</button>
+   {a&&<button onClick={exportJson}>{t('export')}</button>}
    <input hidden type="file" accept=".rom,.bin,.bios,.dat" ref={refA} onChange={e=>{load('A',e.target.files[0]);e.target.value='';}}/>
    <input hidden type="file" accept=".rom,.bin,.bios,.dat" ref={refB} onChange={e=>{load('B',e.target.files[0]);e.target.value='';}}/>
   </header>
   <div className="shell">
-   <aside><nav aria-label={t('resultGroup')}>{sections.map(([label,items])=><div className="navgroup" key={label||'overview'}>{label&&<div className="label">{t(label)}</div>}{items.filter(p=>!a||!optional.has(p)||counts.get(p)||p===page).map(p=><button key={p} title={groupName(lang,p)} className={'nav'+(page===p?' active':'')} aria-current={page===p?'page':undefined} disabled={!a&&p!=='概览'} onClick={()=>{go(p);setRevision(r=>r+1);}}><span className="sym" aria-hidden="true">{icons[p]}</span><span className="navname">{groupName(lang,p)}</span>{p!=='概览'&&counts.get(p)>0&&<span className="num">{counts.get(p)}</span>}</button>)}</div>)}</nav><div className="sidefoot"><div className="st"><span className="dot"/>{t('readonly')}</div>{t('localNote')}</div></aside>
+   <aside><nav aria-label={t('resultGroup')}>{sections.map(([label,items])=><div className="navgroup" key={label||'overview'}>{label&&<div className="label">{t(label)}</div>}{items.filter(p=>!a||!optional.has(p)||counts.get(p)||p===page).map(p=><button key={p} title={groupName(lang,p)} className={'nav'+(page===p?' active':'')} aria-current={page===p?'page':undefined} disabled={!a&&p!=='概览'} onClick={()=>{go(p);setRevision(r=>r+1);}}><span className="navname">{groupName(lang,p)}</span>{p!=='概览'&&counts.get(p)>0&&<span className="num">{counts.get(p)}</span>}</button>)}</div>)}</nav><div className="sidefoot"><div className="st"><span className="dot"/>{t('readonly')}</div>{t('localNote')}</div></aside>
    <main ref={mainRef}><div className="wrap">
     <div className="topline"><div><h1>{a?groupName(lang,page):t('title')}</h1><p className="muted">{sub}</p></div><span className="tag">● {t('readOnlyMode')}</span></div>
     {(busy.A||busy.B)&&<p role="status" className="warning">{t('loading')} {busy.A?'A':''} {busy.B?'B':''}</p>}

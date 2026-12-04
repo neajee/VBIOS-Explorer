@@ -1,7 +1,7 @@
 // UI keys are independent of the parser's legacy Chinese report schema.
 export const labels={
  title:['GPU firmware workbench','GPU 固件工作台'],
- open:['Open ROM A','导入 ROM A'],compare:['Open ROM B','导入 ROM B'],export:['Export JSON','导出 JSON'],
+ open:['Open ROM','导入 ROM'],compare:['Open comparison ROM','导入对比 ROM'],replaceB:['Replace comparison ROM','更换对比 ROM'],export:['Export JSON','导出 JSON'],
  light:['Light','浅色'],dark:['Dark','深色'],readonly:['Local · Read-only','本地 · 只读'],loading:['Analyzing ROM…','正在解析 ROM…'],
  empty:['Drop a ROM here or choose a file','拖放 ROM 或选择文件'],hint:['.rom / .bin / .bios / .dat · up to 32 MiB per file','单文件最大 32 MiB'],
  none:['Not loaded','未导入'],field:['Field','字段'],value:['Decoded value','解析值'],offset:['File offset','文件偏移'],note:['Description','说明'],

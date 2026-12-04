@@ -46,22 +46,22 @@ export function deepFields(bytes,audit){
   }));
  }
  // Index validation is independent of value evaluation. Only link types described by nvgpu.
- const connect=(t,p,k,dst,ai=0)=>{
+ const connect=(t,p,k,dst,ai=0,emit=true)=>{
   const a=dst?.arrays[ai],ix=bytes[p],state=ix===255?'未配置':a&&ix<a.count?'有效':'越界';
   const target=state==='有效'?a.offset+ix*(a.stride+a.subcount*a.subsize):null;
   links.push({from:t.name,field:k,index:ix,to:dst?.name,state,sourceOffset:p,targetOffset:target});
-  add(t,k,state==='有效'?'#'+ix:state==='未配置'?'未配置':'#'+ix+'（越界）',p,1,'已知类型索引检查',NV,target);
+  if(emit)add(t,k,state==='有效'?'#'+ix:state==='未配置'?'未配置':'#'+ix+'（越界）',p,1,'已知类型索引检查',NV,target);
  };
  const vf=table(0x20),vars=vf?.arrays[0],eqs=vf?.arrays[1];
  if(vf?.version===48&&vars?.stride>=25&&eqs?.stride>=24){
-  rows(vf,vars,(p,i)=>{let k='Variable '+i+' · ';if([5,6].includes(bytes[p])){connect(vf,p+9,k+'输入变量 0',vf);connect(vf,p+10,k+'输入变量 1',vf);}
+  rows(vf,vars,(p,i)=>{let k='Variable '+i+' · ';if([5,6].includes(bytes[p])){connect(vf,p+9,k+'输入变量 0',vf,0,false);connect(vf,p+10,k+'输入变量 1',vf,0,false);}
    if(bytes[p]===3)connect(vf,p+9,k+'温度通道',table(0x48));});
   rows(vf,eqs,(p,i)=>{const type=bytes[p],k='Equation '+i+' · ';
    if(![1,2,3,4,5,6].includes(type))return;
-   connect(vf,p+1,k+'输入变量',vf);connect(vf,p+2,k+'后继方程',vf,1);
-   if(type===2){connect(vf,p+11,k+'输入方程 0',vf,1);connect(vf,p+12,k+'输入方程 1',vf,1);}
-   if(type===3){connect(vf,p+15,k+'条件成立方程',vf,1);connect(vf,p+16,k+'条件不成立方程',vf,1);}
-   if(type===6)connect(vf,p+11,k+'缩放方程',vf,1);
+   connect(vf,p+1,k+'输入变量',vf,0,false);connect(vf,p+2,k+'后继方程',vf,1,false);
+   if(type===2){connect(vf,p+11,k+'输入方程 0',vf,1,false);connect(vf,p+12,k+'输入方程 1',vf,1,false);}
+   if(type===3){connect(vf,p+15,k+'条件成立方程',vf,1,false);connect(vf,p+16,k+'条件不成立方程',vf,1,false);}
+   if(type===6)connect(vf,p+11,k+'缩放方程',vf,1,false);
   });
  }
  const th=table(0x48),tha=th?.arrays[0];
@@ -70,9 +70,9 @@ export function deepFields(bytes,audit){
  }
  const po=table(0x2c),pa=po?.arrays[0];
  if(po?.version===48&&pa?.stride>=46&&po.header>=36){
-  for(const [p,k] of [[10,'TGP'],[11,'RTP'],[12,'MXM'],[13,'D-notifier'],[31,'Power target'],[32,'Power target floor'],[33,'SMBus']])connect(po,po.offset+p,'Header · '+k+' 策略',po);
+  for(const [p,k] of [[10,'TGP'],[11,'RTP'],[12,'MXM'],[13,'D-notifier'],[31,'Power target'],[32,'Power target floor'],[33,'SMBus']])connect(po,po.offset+p,'Header · '+k+' 策略',po,0,false);
   // The header TGP reference is unambiguous; generic inactive/class-zero rows are not interpreted here.
-  rows(po,pa,(p,i)=>{if((bytes[p]&15)!==0)connect(po,p+1,'Entry '+i+' · 功率通道',table(0x3c));});
+  rows(po,pa,(p,i)=>{if((bytes[p]&15)!==0)connect(po,p+1,'Entry '+i+' · 功率通道',table(0x3c),0,false);});
  }
  // NVIDIA pwrmonitor.c consumes class-1 voltage and current correction directly.
  // Class-2 relationships and Q20.12 weights are candidate cross-generation semantics.
@@ -82,10 +82,8 @@ export function deepFields(bytes,audit){
   rows(tp,ca,(p,i)=>{
    const cls=bytes[p],L='Entry '+i+' · ';
    if(cls===1){
-    add(tp,L+'固定电压',v.getUint32(p+2,true)/1000+' mV',p+2,4,'公开驱动字段',src);
-    add(tp,L+'电流校正偏移',v.getInt32(p+10,true)+' mA',p+10,4,'公开驱动字段',src);
-    add(tp,L+'电流校正斜率编码',v.getUint32(p+6,true),p+6,4,'公开驱动字段；比例单位未确认',src);
-    connect(tp,p+14,L+'功率传感器',table(0x28));
+    // The class-specific base schema owns these three values and the reference.
+    connect(tp,p+14,L+'功率传感器',table(0x28),0,false);
    }
    if(cls===2){
     const first=bytes[p+14],last=bytes[p+15];if(first>last||last>=ra.count)return;

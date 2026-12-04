@@ -45,3 +45,11 @@ test('0x40 voltage records remain raw; signed VID ladder is derived separately',
  const b=createTestROM(),v=new DataView(b.buffer);b[0x10a]=4;b[0x10b]=0;b[0x10b]=(-b.slice(0x100,0x10c).reduce((a,x)=>a+x,0))&255;b.set([80,2,156,0,0,5],0x11e);v.setUint32(0x50c,0x700,true);b.set([0x40,18,2,2],0x700);v.setUint32(0x704,1000000,true);v.setInt16(0x708,-10000,true);b[0x70b]=3;b.set([1,2,3,4],0x712);
  const r=parseROM(b),get=k=>r.fields.find(f=>f.key.endsWith(' · '+k));assert.equal(get('步进').value,'-10000 µV');assert.equal(get('电压原始记录 0').value,'2 B');assert.equal(get('电压原始记录 1').offset,0x714);assert.equal(get('计算 VID 3').value,'970.0 mV');assert.equal(get('电压档 0'),undefined);
 });
+
+test('ICCSENSE links DCB device by typed index and decodes only bounded supported channels',()=>{
+ const b=createTestROM(),v=new DataView(b.buffer);b[0x10a]=4;b[0x10b]=0;b[0x10b]=(-b.slice(0x100,0x10c).reduce((a,x)=>a+x,0))&255;b.set([80,2,156,0,0,5],0x11e);v.setUint32(0x528,0x700,true);
+ b.set([0x10,4,11,1,0,0xf8,0,5,0,6,64,7,0,0x34,0x12],0x700);
+ v.setUint16(0x412,0x900,true);b.set([0x40,4,1,3,0x4e,0x80,0],0x900);
+ const r=parseROM(b),get=k=>r.fields.find(f=>f.key.endsWith(' · '+k));const ref=get('外部设备索引');assert.equal(ref.target,0x904);assert.equal(ref.reference.kind,'external-device');assert.equal(get('通道 0 · 采样电阻').value,'5 mΩ');assert.equal(get('通道 1 · 使能').value,'关闭');assert.equal(get('通道 2 · 采样电阻').value,'7 mΩ');assert.equal(get('配置编码').value,'4660');
+ b[0x904]=2;assert.equal(parseROM(b).fields.filter(f=>f.key.endsWith('采样电阻')).length,0);
+});

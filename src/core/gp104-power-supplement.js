@@ -18,7 +18,8 @@ export function additionalPowerFields(bytes,audit){
   for(const o of [14,16])add(fan,L+'Unknown +0x'+o.toString(16).toUpperCase(),u16(q+o),q+o,2,'未确认字段含义；原始整数',null,source);
  }
  // Exact link locations allow the future UI to jump to the referenced record.
- for(const link of audit.links){if(link.state!=='有效')continue;const t=audit.tables.find(t=>t.name===link.from);add(t,'Entry '+link.record+' · '+link.field+' · 关联记录',link.to+' #'+link.index,link.sourceOffset,1,'已验证索引在记录范围内',link.targetOffset,'NVIDIA nvgpu bios.h / Nouveau rammap.c');}
+ for(const link of audit.links){if(link.state!=='有效')continue;const t=audit.tables.find(t=>t.name===link.from);if(t.slot===0x68)continue; // base rail schema owns equation links
+ add(t,'Entry '+link.record+' · '+link.field+' · 关联记录',link.to+' #'+link.index,link.sourceOffset,1,'已验证索引在记录范围内',link.targetOffset,'NVIDIA nvgpu bios.h / Nouveau rammap.c');}
  // timing.c exposes the final flag bit of the 0x31 word; old decoder omitted it.
  const timing=table(8),ta=timing?.arrays?.[0];if(ta&&timing.version===0x20&&ta.stride>=51)for(let i=0;i<ta.count;i++){
   const q=ta.offset+i*(ta.stride+ta.subcount*ta.subsize)+49;

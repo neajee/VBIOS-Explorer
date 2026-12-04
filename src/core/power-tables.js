@@ -1,3 +1,4 @@
+import {readModernVfe} from './modern-vfe-r6.js';
 // Read-only BIT P subtable schemas. Each field is an independent interpretation
 // of public NVIDIA nvgpu definitions or envytools nvbios/power.c. No cross-version guesses.
 import {hex} from './format.js';
@@ -61,8 +62,12 @@ export function decodePowerSubtable(ctx,slot,t,name,limit){
  }
  // Continuous V/F equations v0x30 has two distinct arrays, not fixed records.
  if(slot===0x20&&v===0x30){
+  // Modern 25-byte equations have 16-bit indices and a distinct header.
+  // Register only independently recognized geometry; corpus decoder owns these rows.
+  const modern=readModernVfe(bytes,t,limit);
+  if(modern){registry?.register('vfe-variable',modern.variables.map(v=>v.type?v.offset:null));registry?.register('vfe-equation',modern.equations.map(e=>e.type?e.offset:null));put('Table version',hex(v,2),t,1,'现代 VFE；由专用解码器展开',N);put('完整表范围',modern.h+modern.vr*modern.vc+modern.er*modern.ec+' B',t,modern.h+modern.vr*modern.vc+modern.er*modern.ec,'现代 VFE 声明范围',N);return true;}
   if(!within(t,7))return reject();const vr=bytes[t+2],vc=bytes[t+3],er=bytes[t+4],ec=bytes[t+5];
-  if(h<7||vr<25||er<24||!within(t,h+vr*vc+er*ec))return reject();
+  if(h<7||vr!==25||er!==24||!within(t,h+vr*vc+er*ec))return reject();
   put('Table version',hex(v,2),t,1,'',N);field(t,h,'Header · ',[b(1,'Header size'),b(2,'Variable size'),b(3,'Variable count'),b(4,'Equation size'),b(5,'Equation count'),b(6,'Polling period',v=>v+' ms')],N);
   registry?.register('vfe-variable',Array.from({length:vc},(_,i)=>bytes[t+h+i*vr]?t+h+i*vr:null));registry?.register('vfe-equation',Array.from({length:ec},(_,i)=>bytes[t+h+vc*vr+i*er]?t+h+vc*vr+i*er:null));
   for(let i=0;i<vc;i++){const p=t+h+i*vr,L='Variable '+i+' · ';record(p,vr,L,vfeVariableSchema(bytes[p],vc),N);}
@@ -78,7 +83,7 @@ export function decodePowerSubtable(ctx,slot,t,name,limit){
  case 0x14: if(r>=3){schema=[b(0,'Sensor class',v=>enumv(thermClass,v)),idx(1,'I²C device index'),b(2,'Flags',v=>hex(v,2))];src=N;}break;
  case 0x18: if(r>=16)schema=[b(0,'Enable code'),b(1,'Mode'),w(8,'PWM frequency code'),w(10,'Maximum duty code'),w(12,'Duty offset',v=>(v<<16)>>16)];break;
  case 0x28: if(sensor){src=N;hs=[d(4,'Board adjustment script pointer',raw)];schema=[];}break;
- case 0x2c: if(modernPolicy){src=N;hs=[w(4,'Base sample period'),w(6,'Minimum client sample period'),b(8,'Relation record size'),b(9,'Relation count'),idx(10,'TGP policy index','power-policy'),idx(11,'RTP policy index','power-policy'),idx(12,'MXM policy index','power-policy'),idx(13,'D-notifier policy index','power-policy'),d(14,'D2 limit'),d(18,'D3 limit'),d(22,'D4 limit'),d(26,'D5 limit'),b(30,'Low sampling multiplier'),idx(31,'Power target policy index'),idx(32,'Power target floor index'),idx(33,'SMBus policy index'),b(34,'Violation record size'),b(35,'Violation count')];schema=[idx(1,'Channel index','power-channel'),b(35,'Past length'),b(36,'Next length'),w(37,'Minimum ratio code'),w(39,'Maximum ratio code'),b(41,'Sample multiplier'),d(42,'Filter parameter',raw)];}break;
+ case 0x2c: if(modernPolicy){src=N;hs=[w(4,'Base sample period'),w(6,'Minimum client sample period'),b(8,'Relation record size'),b(9,'Relation count'),idx(10,'TGP policy index','power-policy'),idx(11,'RTP policy index','power-policy'),idx(12,'MXM policy index','power-policy'),idx(13,'D-notifier policy index','power-policy'),d(14,'D2 limit'),d(18,'D3 limit'),d(22,'D4 limit'),d(26,'D5 limit'),b(30,'Low sampling multiplier'),idx(31,'Power target policy index','power-policy'),idx(32,'Power target floor index','power-policy'),idx(33,'SMBus policy index','power-policy'),b(34,'Violation record size'),b(35,'Violation count')];schema=[idx(1,'Channel index','power-channel'),b(35,'Past length'),b(36,'Next length'),w(37,'Minimum ratio code'),w(39,'Maximum ratio code'),b(41,'Sample multiplier'),d(42,'Filter parameter',raw)];}break;
  case 0x3c: if(v===0x20&&r>=22&&h>=6){src=N;hs=[b(4,'Relation record size'),b(5,'Relation count')];schema=[b(1,'Power rail ID',v=>hex(v,2))];}break;
  case 0x48: if(r>=5&&h>=9){src=N;hs=['GPU average','GPU maximum','Board','Memory','Power supply'].map((k,i)=>idx(4+i,k+' channel index'));schema=[b(0,'Class',v=>enumv({1:'Device'},v)),idx(1,'Sensor device index'),idx(2,'Provider index'),b(3,'Parameter 2'),b(4,'Flags',v=>hex(v,2))];}break;
  case 0x50: if(r>=22)schema=[b(0,'Mode'),w(2,'Temperature T0',temp),w(4,'Temperature T1',temp),w(6,'Temperature T2',temp),w(8,'Sampling interval',v=>v+' ms'),w(18,'Downclock offset',signedTemp),w(20,'Upclock offset',signedTemp)];break;
@@ -90,7 +95,7 @@ export function decodePowerSubtable(ctx,slot,t,name,limit){
  case 0x80: if(r>=4&&h>=8){src=N;hs=[idx(4,'Default entry'),w(5,'Idle threshold',v=>v+' µs'),b(7,'Adaptive GR multiplier')];schema=[d(0,'Feature mask',raw),mask(0,'GR power feature',0),mask(0,'GR RPPG',4)];}break;
  case 0x84: if(r>=8&&h>=7){src=N;hs=[idx(4,'Default entry'),w(5,'Idle threshold',v=>v+' µs')];schema=[d(0,'Feature mask',raw),mask(0,'MS power feature',0),mask(0,'MS SWASR',2),mask(0,'MS clock gating',3),mask(0,'MS RPPG',5),w(4,'Dynamic current logic code'),w(6,'Dynamic current SRAM code')];}break;
  }
- const kind=({40:'power-sensor',44:'power-policy',60:'power-channel',104:'voltage-rail',108:'voltage-device',112:'voltage-policy'})[slot];if(kind)registry?.register(kind,Array.from({length:c},(_,i)=>t+h+i*r));
+ const kind=({40:'power-sensor',44:'power-policy',60:'power-channel',104:'voltage-rail',108:'voltage-device',112:'voltage-policy'})[slot];if(kind)registry?.register(kind,Array.from({length:c},(_,i)=>{const p=t+h+i*r;return [0x28,0x2c,0x3c,0x6c,0x70].includes(slot)&&!(bytes[p]&15)?null:p;}));
  field(t,h,'Header · ',hs,src);
  if(h>4)put('Header record',h+' B',t,h,'完整记录可展开查看；未知字段不赋予物理含义',src);
  if(modernPolicy&&bytes[t+10]<c){const p=t+h+bytes[t+10]*r,flags=bytes[p];if(!(flags&16)){for(const [o,k] of [[2,'minimum'],[6,'rated'],[10,'maximum']])put('Header · TGP '+k,policyLimit(u32(p+o),flags),p+o,4,'TGP 策略索引指向的固件限制值',N);}}

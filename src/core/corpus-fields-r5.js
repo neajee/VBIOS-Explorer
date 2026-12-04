@@ -23,14 +23,14 @@ export function integrateCorpusFields(report,b){
  const mp=pointer('P v2 · 显存频率表'),tp=pointer('P v2 · 显存时序微调表'),sp=pointer('M v2 · 显存 Strap 映射表'),ip=pointer('M v2 · 显存信息表');
  const mf=fields.find(f=>f.key==='M v2 · 显存 Strap 配置数');
  const map=geom(mp,0x11),tim=geom(tp,0x20);
- if(map&&tim&&map.r>=4&&map.s>=1&&map.m>0&&mf&&valid(mf.offset,1)&&fits(sp,b[mf.offset])&&fits(ip,4)&&b[ip]===0x10){
+ if(map&&tim&&map.h>=26&&map.r>=20&&map.s>=11&&map.m>0&&mf&&valid(mf.offset,1)&&fits(sp,b[mf.offset])&&fits(ip,4)&&b[ip]===0x10){
   const count=b[mf.offset],ih=b[ip+1],ir=b[ip+2],ic=b[ip+3];
   if(ih>=4&&ir>=4&&ic>0&&fits(ip,ih+ir*ic)){
    const prefix='M v2 · 显存配置关联表 · ',G='显存配置',allZero=Array.from({length:tim.c},(_,i)=>b.subarray(tp+tim.h+i*tim.stride,tp+tim.h+(i+1)*tim.stride).every(x=>!x));
    const groups=Array.from({length:ic},()=>[]),invalidTranslation=[];
    for(let i=0;i<count;i++){const j=b[sp+i];if(j<ic)groups[j].push(i);else if(j!==255)invalidTranslation.push(i);}
    const stats={declaredPhysical:count,descriptors:ic,groups:[],invalidTranslation,usedRanges:0};
-   const ranges=[];for(let i=0;i<map.c;i++){let p=mp+map.h+i*map.stride,lo=u16(p),hi=u16(p+2);if(lo||hi)ranges.push({i,p,lo,hi});}stats.usedRanges=ranges.length;
+   const ranges=[];for(let i=0;i<map.c;i++){let p=mp+map.h+i*map.stride,lo=u16(p)&16383,hi=u16(p+2)&16383;if(lo||hi)ranges.push({i,p,lo,hi});}stats.usedRanges=ranges.length;
    for(let j=0;j<ic;j++){
     const q=ip+ih+j*ir,L=prefix+'Entry '+j+' · ',physical=groups[j];let missing=0,good=0,invalid=0;
     add(G,L+'物理 Strap',physical.length?physical.join(', '):'未映射',q,4);
@@ -56,14 +56,14 @@ export function integrateCorpusFields(report,b){
    for(const e of equations){const {id,offset:p,type:ty}=e,K=L+'Equation '+id+' · ';typeCount[ty]=(typeCount[ty]||0)+1;
     add(G,K+'原始记录',raw(p,er),p,er,R5_VFE);if(!ty)continue;active++;
     const typeName={1:'二次方程',2:'Min/Max',3:'条件比较',4:'定点二次方程',7:'类型 7（待确认）'}[ty]??'未知类型 '+ty;
-    add(G,K+'类型 / 输出编码',typeName+' / '+e.unit,p,24,R5_VFE);add(G,K+'变量索引',e.variable,p+1,1,R5_VFE,'structure',e.variable<vc?vf+h+e.variable*vr:null);
-    add(G,K+'后继索引',e.next===65535?'未配置':e.next,p+2,23,R5_VFE,'structure',e.next<ec?ep+e.next*er:null);
+    add(G,K+'类型 / 输出编码',typeName+' / '+e.unit,p,24,R5_VFE);add(G,K+'变量索引',e.variable,p+1,1,R5_VFE,'structure',variables[e.variable]?.type?variables[e.variable].offset:null);
+    add(G,K+'后继索引',e.next===65535?'未配置':e.next,p+2,23,R5_VFE,'structure',equations[e.next]?.type?equations[e.next].offset:null);
     if([1,2,3].includes(ty))add(G,K+'输出范围（原始单位）',num(e.min)+' ～ '+num(e.max),p+3,8,R5_VFE);
     if(ty===1)add(G,K+'方程系数 C0 / C1 / C2',e.coefficients.map(num).join(' / '),p+11,12,R5_VFE);
     if(ty===4)add(G,K+'定点范围及系数（比例待确认）',e.fixedBounds.join(' ～ ')+'；'+e.fixedCoefficients.join(' / '),p+3,20,R5_VFE);
-    if(ty===2||ty===3){const offs=ty===2?[11,12]:[15,16];for(let j=0;j<2;j++){const n=e.children[j];add(G,K+(ty===2?'子方程 ':'条件分支 ')+j,n,p+offs[j],5,R5_VFE,'structure',n<ec?ep+n*er:null);}
+    if(ty===2||ty===3){const offs=ty===2?[11,12]:[15,16];for(let j=0;j<2;j++){const n=e.children[j];add(G,K+(ty===2?'子方程 ':'条件分支 ')+j,n,p+offs[j],5,R5_VFE,'structure',equations[n]?.type?equations[n].offset:null);}
       if(ty===2)add(G,K+'取值方式',e.maximum?'最大':'最小',p+13,1,R5_VFE);
-      else if(e.criterionEquation!==null){const n=e.criterionEquation;add(G,K+'比较方程索引',n,p+11,2,R5_VFE,'structure',n<ec?ep+n*er:null);}
+      else if(e.criterionEquation!==null){const n=e.criterionEquation;add(G,K+'比较方程索引',n,p+11,2,R5_VFE,'structure',equations[n]?.type?equations[n].offset:null);}
       else add(G,K+'比较阈值 / 运算编码',num(e.criterion)+' / '+e.comparison,p+11,7,R5_VFE);
     }
    }

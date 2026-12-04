@@ -39,7 +39,7 @@ async function switchEmptyLanguage(){
  }
  console.log('PASS: language toggle before ROM import');
 }
-const load=async (slot,variant)=>page.locator('input[type=file]').nth(slot).setInputFiles({name:'test-fixture-'+(slot?'b':'a')+'.rom',mimeType:'application/octet-stream',buffer:Buffer.from(createTestROM(variant))});
+const load=async (slot,variant)=>page.locator('input[type=file]').nth(slot).setInputFiles({name:'test-fixture-'+'abc'[slot]+'.rom',mimeType:'application/octet-stream',buffer:Buffer.from(createTestROM(variant))});
 try{
  await page.goto(pathToFileURL(html).href);
  assert.equal(new URL(page.url()).protocol,'file:');
@@ -57,13 +57,13 @@ try{
  assert.equal(await page.getByRole('button',{name:'导出 JSON',exact:true}).count(),0);
  await load(0,0);
  await page.locator('.overview-dashboard').waitFor({timeout:15000});
- assert.equal(await page.locator('.overview-cards .card').count(),7);
+ assert.equal(await page.locator('.overview-cards .card').count(),4);
  // The loaded overview is a passive dashboard, including on ROMs without BIT P.
  const passive=async()=>{
   assert.equal(await page.locator('main table, main button, main input, main select, main details, main [role=button], main a[href], main [tabindex]').count(),0);
-  assert.ok(await page.locator('.overview-panel').count()>=3);
+  assert.ok(await page.locator('.overview-panel').count()>=1);
   assert.ok(await page.locator('.overview-image-strip > div').count()>0);
-  assert.ok(await page.locator('.overview-bars .overview-bar-row').count()>0);
+  assert.equal(await page.locator('.overview-panel h2').filter({hasText:/VFE|解析模块分布|置信度|功耗通道关系|低功耗档位配置/}).count(),0);
  };
  await passive();
  if(screenshots){await mkdir('docs/screenshots',{recursive:true});await page.screenshot({path:'docs/screenshots/overview.png',animations:'disabled'});}
@@ -146,6 +146,25 @@ try{
  await page.locator('main input.search').fill('');
  console.log('PASS: grouped directory, modal table selection, record search, theme/language, Escape and offset navigation');
  await load(1,1);
+ await page.locator('.overview-dashboard[data-rom-count="2"]').waitFor({timeout:15000});
+ await load(2,0);
+ await page.locator('.overview-dashboard[data-rom-count="3"]').waitFor({timeout:15000});
+ await passive();
+ assert.equal(await page.locator('.overview-cards .card').count(),4);
+ assert.equal(await page.locator('.overview-cards .metric').count(),12);
+ assert.equal(await page.locator('.multi-file-legend [data-rom-slot]').count(),3);
+ assert.equal(await page.locator('.multi-diff-card').count(),2);
+ if(screenshots)await page.screenshot({path:'docs/screenshots/overview.png',animations:'disabled'});
+ await nav('BIT 数据表').click();
+ await page.getByLabel('当前 ROM',{exact:true}).selectOption('C');
+ assert.equal(await page.getByLabel('当前 ROM',{exact:true}).inputValue(),'C');
+ await nav('十六进制').click();
+ assert.equal(await page.getByLabel('当前 ROM',{exact:true}).inputValue(),'C');
+ await page.getByLabel('当前 ROM',{exact:true}).selectOption('B');
+ await nav('概览').click();await passive();
+ assert.equal(await page.locator('.overview-dashboard').getAttribute('data-rom-count'),'3');
+ await nav('BIOS 对比').click();
+ await page.getByLabel('对照 ROM',{exact:true}).selectOption('B');
  await page.locator('.nav.active').filter({hasText:'BIOS 对比'}).waitFor({timeout:15000});
  await page.locator('.cards').waitFor();
  await page.locator('main .table-row .table-name').first().click();
@@ -154,13 +173,15 @@ try{
  await rows().first().click();
  await openCount(1,'comparison retains raw values and offsets on demand');
  await page.keyboard.press('Escape');
- await page.getByRole('button',{name:'更换对比 ROM',exact:true}).waitFor();
+ await page.locator('main').getByRole('button',{name:'更换对照 B',exact:true}).waitFor();
  assert.equal(await page.locator('.compare-file').count(),2);
- console.log('PASS: minimal import toolbar, text-only white navigation, contextual comparison import');
+ await page.getByLabel('对照 ROM',{exact:true}).selectOption('C');
+ assert.ok((await page.locator('.compare-file').last().innerText()).includes('ROM C'));
+ console.log('PASS: A/B/C automatic comparison, active-ROM selection, A/C pair and independent hex viewer');
  const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'导出 JSON',exact:true}).click()]);
  assert.equal(download.suggestedFilename(),'vbios-report.json');
  const report=JSON.parse(await readFile(await download.path(),'utf8'));
- assert.ok(report.A.fields.length>0&&report.B.fields.length>0);
+ assert.ok(report.A.fields.length>0&&report.B.fields.length>0&&report.C.fields.length>0);
  assert.deepEqual(errors,[]);
  assert.deepEqual(requests,[]);
  console.log('PASS: file://, offline ROM import, worker, comparison and JSON export; zero HTTP(S) requests and page errors');

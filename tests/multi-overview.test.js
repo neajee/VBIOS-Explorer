@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {overviewEntries,overviewSummary,differenceMetrics,sameClockLayout} from '../src/core/multi-overview.js';
+const rom=(bytes,version)=>({name:version+'.rom',bytes:Uint8Array.from(bytes),report:{images:[],fields:[{group:'概览',key:'VBIOS 版本',value:version}]}});
+test('A/C remain stable without B; missing power data stays missing',()=>{const a=rom([1,2],'A'),c=rom([1,3,4],'C'),e=overviewEntries({A:a,B:null,C:c});assert.deepEqual(e.map(x=>x.slot),['A','C']);assert.equal(e[1].tgp,null);assert.deepEqual(differenceMetrics(e),[{slot:'C',fields:1,bytes:2,range:3}]);assert.equal(sameClockLayout(e),false);});
+test('summary has precisely four metrics and no inferred fields',()=>{assert.deepEqual(overviewSummary(rom([1],'v')),['v',undefined,undefined,'0.0 KiB']);});

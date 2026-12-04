@@ -18,3 +18,7 @@ The release workflow checks the production HTML through a file URL in offline Ch
 ## 4.0.7 table directory
 
 The main view now groups fields by table; native dialogs provide table and record selectors, local search, bounded pagination, raw bytes and offset navigation. Theme/language switches inside dialogs preserve the selected table and record. Escape closes the dialog. Structured comparison groups changed fields by table. JSON export is unchanged.
+
+## 4.0.8
+
+Modal default is all decoded records, grouped with headings and bounded pagination. Select an individual record or directory pointers if needed. Only field and value columns are displayed; raw values, offsets and notes are available by expanding a row. Provenance stays in exported JSON and developer documentation. Theme and language are global controls only, outside the dialog. Unknown raw integers are labeled and never assigned fabricated units.

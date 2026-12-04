@@ -87,3 +87,6 @@ button.icon-action:focus-visible{outline-offset:1px}
 .modal-search{flex:1;min-width:180px}.modal-controls>.muted{font-size:12px;padding:7px 0}
 .modal-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}.modal-foot{flex-shrink:0}
 @media(max-width:620px){.table-modal{width:98vw;height:96dvh;max-width:98vw;max-height:96dvh;border-radius:10px}.modal-head,.modal-controls{padding:10px}.modal-controls label{max-width:100%;flex:1}.modal-controls select{min-width:0}.modal-search{flex-basis:100%}}
+
+/* Parameter-first view; no duplicate global controls or provenance labels. */
+.value-table{min-width:0}.value-table td{padding:10px 18px;vertical-align:middle}.value-table .val{font-size:14px;font-weight:550;font-variant-numeric:tabular-nums}.value-expand{float:right;color:var(--muted);font-size:14px;margin-left:8px}.value-table .detail td{padding:14px 20px}.value-table .dgrid{grid-template-columns:110px minmax(0,1fr)}.value-table tr.sub td{font-weight:600;padding:8px 18px}.modal-foot{justify-content:flex-start}

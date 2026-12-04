@@ -67,7 +67,7 @@ export default function App(){
     {error&&<p role="alert" className="warning">{error}</p>}
     {!a?<section className="empty"><div><div className="big">▧</div><h2>{t('empty')}</h2><p className="muted">{t('hint')}</p><div className="actions" style={{justifyContent:'center',marginTop:18}}><button className="primary" onClick={()=>refA.current?.click()}>{t('open')}</button></div></div></section>:page==='十六进制'?<HexView key={revision} rom={a} {...{lang,offset,setOffset,selection,setSelection}}/>:page==='BIOS 对比'?<Compare key={revision} {...{a,b,lang,jump}} openB={()=>refB.current?.click()}/>:<>
      {page==='概览'&&<><div className="cards overview-cards">{summary.map(([k,v,m])=><div className="card" key={k}><div className="k">{k}</div><div className={'metric'+(m?' m':'')} title={String(v??'—')}>{v??'—'}</div></div>)}</div>{a.report.warnings.length>0&&<div className="warnings">{a.report.warnings.slice(0,100).map((w,i)=><p className="warning" key={i}>⚠ {localize(lang,w)}</p>)}</div>}</>}
-     <Fields key={page+'-'+(token??'')+'-'+revision} {...{fields,lang,jump,token}} section={page} allFields={a.report.fields} {...{theme,setTheme,setLang}}/>
+     <Fields key={page+'-'+(token??'')+'-'+revision} {...{fields,lang,jump,token}} section={page} allFields={a.report.fields}/>
     </>}
    </div></main>
   </div>

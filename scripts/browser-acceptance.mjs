@@ -23,22 +23,13 @@ const openCount=(n,label)=>check('tr.detail',n,label);
 const rows=()=>page.locator('dialog[open] tr.frow');
 const directory=()=>page.locator('main .table-directory .table-row');
 const nav=name=>page.locator('.nav').filter({hasText:name});
-const theme=()=>page.locator('dialog[open] [data-action=theme], header [data-action=theme]').last();
-const language=()=>page.locator('dialog[open] button[data-action=language], header button[data-action=language]').last();
+const theme=()=>page.locator('header [data-action=theme]');
+const language=()=>page.locator('header button[data-action=language]');
 const headers=()=>page.locator('table.field-table thead th');
-async function switchLanguage(expected,caption){
- const before=await language().getAttribute('data-language');
- assert.notEqual(before,expected,'Language must actually change');
- // Verify the button state, document state and rendered header independently.
+async function switchLanguage(expected){
  await language().click();
- await page.waitForFunction(({expected,caption})=>{
-  const root=document.querySelector('.app'),button=document.querySelector('button[data-action=language]'),header=document.querySelector('table.field-table th[data-column=note]');
-  return root?.dataset.language===expected&&button?.dataset.language===expected&&document.documentElement.lang===(expected==='zh'?'zh-CN':'en')&&header?.textContent.trim()===caption;
- },{expected,caption},{timeout:5000});
- const header=page.locator('dialog[open]').getByRole('columnheader',{name:caption,exact:true});
- assert.equal(await header.count(),1,'Expected an accessible translated column header');
- assert.ok(await header.isVisible(),'Translated header must be visible');
- console.log('PASS: language',before,'->',expected,JSON.stringify(await headers().allTextContents()));
+ await page.waitForFunction(expected=>document.querySelector('.app')?.dataset.language===expected&&document.documentElement.lang===(expected==='zh'?'zh-CN':'en'),expected,{timeout:5000});
+ assert.equal(await language().getAttribute('data-language'),expected);
 }
 async function switchEmptyLanguage(){
  for(const expected of ['en','zh']){
@@ -90,12 +81,26 @@ try{
  await page.locator('dialog[open] select[aria-label="表 / 结构"]').selectOption({index:1});
  await rows().first().locator('td').first().click();
  await openCount(1,'row detail inside modal');
+ assert.equal(await page.locator('dialog[open] [data-action=theme], dialog[open] [data-action=language]').count(),0);
+ assert.equal(await page.locator('dialog[open] .modal-head button').count(),1);
+ assert.deepEqual(await headers().allTextContents(),['字段','解析值']);
+ assert.equal(await page.locator('dialog[open] tr.detail').getByText('解析依据',{exact:true}).count(),0);
+ assert.equal(await page.locator('dialog[open] select[aria-label="记录"]').inputValue(),'');
+ assert.ok(await page.locator('dialog[open] tr.detail button.off').count()>0);
+ await page.keyboard.press('Escape');
+ await page.locator('dialog[open]').waitFor({state:'detached'});
  await theme().click();
- await openCount(1,'theme switch preserves expansion in modal');
- await switchLanguage('en','Description');
- await openCount(1,'language switch preserves expansion in modal');
- await switchLanguage('zh','说明');
- assert.ok(await page.locator('dialog[open]').isVisible());
+ await switchLanguage('en');
+ await directory().filter({hasText:/M · /}).locator('button.table-name').click();
+ await page.locator('dialog[open]').waitFor();
+ assert.deepEqual(await headers().allTextContents(),['Field','Decoded value']);
+ await page.keyboard.press('Escape');
+ await page.locator('dialog[open]').waitFor({state:'detached'});
+ await switchLanguage('zh');
+ await directory().filter({hasText:'M · 显存配置'}).locator('button.table-name').click();
+ await page.locator('dialog[open] select[aria-label="表 / 结构"]').selectOption({index:1});
+ await rows().first().waitFor();
+ console.log('PASS: global theme/language, all records, value-first modal and hidden source attribution');
  await page.locator('dialog[open] .modal-search').fill('nonexistent-field-1234');
  await page.locator('dialog[open] .empty-small').waitFor();
  await page.locator('dialog[open] .modal-search').fill('');
@@ -105,12 +110,17 @@ try{
   await mkdir('docs/screenshots',{recursive:true});
   await page.screenshot({path:'docs/screenshots/dark.png',animations:'disabled'});
  }
+ await page.keyboard.press('Escape');
+ await page.locator('dialog[open]').waitFor({state:'detached'});
  await theme().click();
+ await directory().filter({hasText:'M · 显存配置'}).locator('button.table-name').click();
+ await page.locator('dialog[open] select[aria-label="表 / 结构"]').selectOption({index:1});
  if(screenshots)await page.screenshot({path:'docs/screenshots/light.png',animations:'disabled'});
  await page.keyboard.press('Escape');
  await page.locator('dialog[open]').waitFor({state:'detached'});
  await directory().filter({hasText:'M · 显存配置'}).locator('button.table-name').click();
- await rows().first().locator('button.off').click();
+ await rows().first().locator('td').first().click();
+ await page.locator('dialog[open] tr.detail button.off').first().click();
  await page.locator('.hexgrid').waitFor();
  assert.equal(await page.locator('dialog[open]').count(),0);
  await nav('BIT 数据表').click();
@@ -123,6 +133,9 @@ try{
  await page.locator('.cards').waitFor();
  await page.locator('main .table-row .table-name').first().click();
  await page.locator('dialog[open]').waitFor();
+ assert.deepEqual(await headers().allTextContents(),['字段','ROM A','ROM B']);
+ await rows().first().click();
+ await openCount(1,'comparison retains raw values and offsets on demand');
  await page.keyboard.press('Escape');
  await page.getByRole('button',{name:'更换对比 ROM',exact:true}).waitFor();
  assert.equal(await page.locator('.compare-file').count(),2);

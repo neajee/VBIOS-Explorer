@@ -11,7 +11,9 @@ const badPointer=f=>/超出文件/.test(f.note||'');
 const decoded=f=>!unresolved(f)&&f.value!=='NULL'&&!badPointer(f)&&(f.target==null||!/^0x[0-9a-f]+$/i.test(f.value));
 export default function Fields({fields,allFields,lang,jump,onToken,section,token}){
  const t=k=>tr(lang,k),[query,setQuery]=useState(''),[mode,setMode]=useState('decoded'),[page,setPage]=useState(0),[open,setOpen]=useState(()=>new Set());
- // Each row expands independently; changing the visible dataset resets expanded rows.
+ // Use the original report row identity, not its filtered array index. Language changes must never expand a different field.
+ const rowIds=useMemo(()=>new Map(allFields.map((field,index)=>[field,index])),[allFields]);
+ // Match v3: search, filter and pagination intentionally collapse details.
  const reset=()=>{setPage(0);setOpen(new Set());};
  const changePage=p=>{setPage(p);setOpen(new Set());};
  const list=useMemo(()=>{const q=query.trim().toLowerCase();return fields.filter(f=>{
@@ -31,7 +33,7 @@ export default function Fields({fields,allFields,lang,jump,onToken,section,token
   </div>
   <div className="scroll"><table className="field-table"><colgroup>{['31%','30%','96px',''].map((w,i)=><col key={i} style={w?{width:w}:undefined}/>)}</colgroup><thead><tr>{['field','value','offset','note'].map(k=><th key={k}>{t(k)}</th>)}</tr></thead>
    <tbody>{list.slice(p*LIMIT,(p+1)*LIMIT).map((f,i)=>{
-    const k=p*LIMIT+i,m=matchToken(f),tk=m&&(section!=='BIT 数据表'||token)?m[1]+' v'+m[2]:'',show=tk&&tk!==last;last=tk;
+    const k=rowIds.get(f),m=matchToken(f),tk=m&&(section!=='BIT 数据表'||token)?m[1]+' v'+m[2]:'',show=tk&&tk!==last;last=tk;
     const s=stats.get(tk),n=s?s.ok+s.bad+s.nul:0;
     return <Fragment key={k}>{show&&<tr className="sub"><td colSpan={4}>Token <code>{tk}</code> · {name(lang,m[1])}{n>0&&<><span className="stat">{t('pointerCount')} {n}：{t('pointerValid')} {s.ok} · {t('pointerBad')} {s.bad} · {t('pointerNull')} {s.nul}</span>{s.bad>s.ok&&<span className="bw">⚠ {t('pointerWarn')}</span>}</>}{descriptions[m[1]]&&<span className="desc">{descriptions[m[1]][lang==='zh'?1:0]}</span>}</td></tr>}
      <FieldRow {...{f,lang,jump,onToken}} title={tk?m[3]:f.key} expanded={open.has(k)} toggle={()=>setOpen(prev=>{const next=new Set(prev);if(next.has(k))next.delete(k);else next.add(k);return next;})}/>

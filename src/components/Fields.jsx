@@ -1,0 +1,15 @@
+import {useMemo,useState,useEffect} from 'react';
+import {hex} from '../core/format.js';
+import {tr,localize,fieldValue} from '../i18n/index.js';
+const LIMIT=200;
+export default function Fields({fields,lang,jump,onToken}){
+ const t=k=>tr(lang,k),[query,setQuery]=useState(''),[mode,setMode]=useState('decoded'),[page,setPage]=useState(0),[open,setOpen]=useState(null);
+ useEffect(()=>{setPage(0);setOpen(null);},[fields,query,mode]);
+ const list=useMemo(()=>{const q=query.trim().toLowerCase();return fields.filter(f=>{const unknown=/未解码区|剩余原始区/.test(f.key);if(mode==='decoded'&&(unknown||f.value==='NULL'))return false;if(mode==='unknown'&&!unknown)return false;return !q||[f.key,f.value,f.note,f.raw,f.source,localize(lang,f.key),fieldValue(lang,f),f.offset==null?'':hex(f.offset,6)].join(' ').toLowerCase().includes(q);});},[fields,query,mode,lang]);
+ const p=Math.min(page,Math.max(0,Math.ceil(list.length/LIMIT)-1));
+ return <section className="panel"><div className="toolbar"><input aria-label={t('search')} placeholder={t('search')} value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label={t('all')} value={mode} onChange={e=>setMode(e.target.value)}><option value="decoded">{t('decoded')}</option><option value="all">{t('all')}</option><option value="unknown">{t('unknown')}</option></select></div><div className="scroll"><table><thead><tr>{['field','value','offset','note'].map(k=><th key={k}>{t(k)}</th>)}</tr></thead><tbody>{list.slice(p*LIMIT,(p+1)*LIMIT).map((f,i)=>{const k=p*LIMIT+i;return <FieldRow key={k} {...{f,lang,jump,onToken}} expanded={open===k} toggle={()=>setOpen(open===k?null:k)}/>;})}</tbody></table>{!list.length&&<p className="empty-small">{t('noResults')}</p>}</div><div className="toolbar"><button disabled={!p} onClick={()=>setPage(p-1)}>{t('prev')}</button><button disabled={(p+1)*LIMIT>=list.length} onClick={()=>setPage(p+1)}>{t('next')}</button><span className="muted">{list.length?t('rows')+' '+(p*LIMIT+1)+'–'+Math.min((p+1)*LIMIT,list.length)+' / '+list.length:'0'}</span></div></section>;
+}
+function FieldRow({f,lang,jump,onToken,expanded,toggle}){
+ const t=k=>tr(lang,k);const token=f.group==='BIT 数据表'&&f.key.match(/^(.) · /);
+ return <><tr className="field-row"><td><button className="text-button" aria-expanded={expanded} onClick={toggle}>{localize(lang,f.key)}</button></td><td className="mono">{fieldValue(lang,f)}{f.target!=null&&<small><button className="text-button link" onClick={()=>jump(f.target)}>{t('target')} {hex(f.target,6)}</button></small>}</td><td>{f.offset!=null?<button className="text-button link mono" onClick={()=>jump(f.offset,f.size)}>{hex(f.offset,6)}</button>:'—'}</td><td>{localize(lang,f.note)}</td></tr>{expanded&&<tr className="detail"><td colSpan="4"><dl><dt>{t('raw')}</dt><dd className="mono">{f.raw||'—'}</dd><dt>{t('source')}</dt><dd>{localize(lang,f.source)}</dd><dt>{t('offset')}</dt><dd>{f.offset==null?'—':hex(f.offset,6)+' / '+f.size+' B'}</dd></dl>{token&&<button onClick={()=>onToken(token[1])}>{t('tokens')}</button>}</td></tr>}</>;
+}

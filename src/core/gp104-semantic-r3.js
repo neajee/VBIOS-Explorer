@@ -38,6 +38,7 @@ export function semanticR3(bytes,audit){
     if(id===255){add(vp,L+'记录状态','空槽 (0xFF)',p,1,VP_SRC);return;}
     cand(vp,L+'性能档位','P'+(15-id),p,1,VP_SRC);
     if(i<ladder){cand(vp,L+'阶梯频率 (Q15)',Number((v.getUint32(p+1,true)/32768).toFixed(6))+' MHz',p+1,4,VP_SRC);if(i===0)cand(vp,L+'显存频率编码',(v.getUint16(p+9,true)&0x3fff)+' MHz',p+9,2,VP_SRC);}
+    for(let j=0;j<a.subcount;j++)add(vp,L+'Clock '+j+' · 域槽位序号',j,p+a.stride+j*a.subsize,a.subsize,VP_SRC,'candidate');
     // For subsequent profile rows, neither the four 10-byte chunks nor other
     // packed words have verified physical domain meanings. Retain raw integers.
     for(let q=p+1;q+4<=p+stride;q+=4)add(vp,L+'Unknown +'+hex(q-p),hex(v.getUint32(q,true),8),q,4,AUDIT_SRC,'unknown');

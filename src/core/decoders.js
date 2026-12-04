@@ -35,7 +35,7 @@ function extraDecoders(ctx,emit){
  }
  function nested(t,kind){const g='显存配置',src=kind+'.c',v=b[t],m9=kind==='M0209',m5=kind==='M0205',tim=kind==='timing',ram=kind==='rammap';
   const name=({M0205:'显存配置 M0205',M0209:'显存位域 M0209',timing:'显存时序',rammap:'显存频率 / Strap'})[kind];
-  if(!ok(t,tim&&v===0x10?4:6)||!(tim?[0x10,0x20]:ram?[0x10,0x11]:[0x10]).includes(v)){fail(g,name,t,src);return;}
+  if(!ok(t,tim&&v===0x10?4:6)||!(tim?[0x10,0x20]:ram?[0x10]:[0x10]).includes(v)){fail(g,name,t,src);return;}
   const old=tim&&v===0x10,h=b[t+1],r=b[t+(old?3:2)],s=old?0:b[t+3],m=old?0:m9?1:b[t+4],c=b[t+(old?2:m9?4:5)],stride=r+m*s;
   if(h<(m5?8:m9?5:old?4:6)||r<(ram||m9?4:1)||(m&&!s)||!ok(t,h+c*stride)){fail(g,name,t,src);return;}
   out(g,name,`${hex(v,2)} · ${c} 条 · 每条 ${m} 个子项`,t,h,`基础记录 ${r} B，子项 ${s} B`,src);
@@ -57,7 +57,7 @@ function extraDecoders(ctx,emit){
   }if(c*m>2048)warn(name+' 子项展示限制 2048 项');
  }
  function pll(t){const g='时钟配置',src='pll.c',q=shape(t,[0x40,0x50],[2,3],4,b[t]===0x40?11:19,src,g,'PLL 锁相环限制');if(!q)return;for(let i=0;i<q.c;i++){let e=t+q.h+i*q.r,L=`PLL #${i} · `;out(g,L+'类型编码',hex(b[e],2),e,1,'时钟域编号；不强行映射至核心/显存',src);let z=e+5;if(q.v===0x40){z=resolve(u16(e+1));if(!ok(z,14)){fail(g,L+'限制数据',z,src);continue;}out(g,L+'寄存器 MMIO',hex(u32(e+3),8),e+3,4,'GPU 寄存器地址，不是文件偏移',src);}out(g,L+'参考时钟',u16(e+(q.v===0x40?9:1))+' MHz',e+(q.v===0x40?9:1),2,'PLL 输入基准，不是 GPU 当前频率',src);for(let j=0;j<4;j++)out(g,L+['VCO 最低频率','VCO 最高频率','输入最低频率','输入最高频率'][j],u16(z+j*2)+' MHz',z+j*2,2,'PLL 允许范围',src);for(let j=0;j<6;j++)out(g,L+['M 最小','M 最大','N 最小','N 最大','P 最小','P 最大'][j],b[z+8+j],z+8+j,1,'分频/倍频参数范围',src);}}
- function icc(t){const g='功耗预算',src='iccsense.c',q=shape(t,[0x10,0x20],[2,3],4,b[t]===0x10?3:5,src,g,'电流检测 ICCSENSE');if(!q)return;for(let i=0;i<q.c;i++){const e=t+q.h+i*q.r,L=`电流检测 #${i} · `,old=q.v===0x10;out(g,L+'检测模式',old?Number((b[e+1]&248)===248):b[e],e+(old?1:0),1,'模式编号，非电流大小',src);out(g,L+'外部设备索引',`#${b[e+(old?2:1)]}`,e+(old?2:1),1,'关联 DCB 外部设备表',src);}}
+ function icc(t){const g='功耗预算',src='iccsense.c',q=shape(t,[0x10,0x20],[2,3],4,b[t]===0x10?3:5,src,g,'电流检测 ICCSENSE');if(!q)return;for(let i=0;i<q.c;i++){const e=t+q.h+i*q.r,L=`电流检测 #${i} · `,old=q.v===0x10;out(g,L+'检测模式',old?Number((b[e+1]&248)===248):b[e],e+(old?1:0),1,'模式编号，非电流大小',src);const device=b[e+(old?2:1)];const f=out(g,L+'外部设备索引',`#${device}`,e+(old?2:1),1,'关联 DCB 外部设备表',src);ctx.registry?.link(f,'external-device',device);ctx.registry?.icc.push({offset:e,length:q.r,start:old?3:5,device,prefix:ctx.iccPrefix+L});}}
  return {nested,pll,icc};
 }
 function decodeBoardTables(ctx,dcb,h){const {b,u16,u32,origin,inside,add,warn}=ctx,G='板卡配置',resolve=ctx.resolve??(a=>origin+a);const devices=[];
@@ -73,7 +73,7 @@ function decodeBoardTables(ctx,dcb,h){const {b,u16,u32,origin,inside,add,warn}=c
   put(`GPIO #${i} · 逻辑映射`,`${l0} / ${l1}`,e,r,'逻辑 0 / 1 的编码','gpio.c');
   put(`GPIO #${i} · Parameter bit`,old?(a>>>15)&1:a>>>31,e,old?2:4,'Nouveau param；用途依功能而定','gpio.c');
  },'gpio.c');
- walk(18,'外部 I²C 设备表',[0x30,0x40,0x41],3,(e,r,i)=>{const ty=b[e],names={2:'LM89 温度传感器',0x40:'VT1103M',0x41:'PX3540',0x42:'VT1105M',0x4c:'INA219 电流检测',0x4d:'INA209 电流检测',0x4e:'INA3221 三通道电流检测',0x70:'ADT7473 / LM64',0x90:'HDCP EEPROM',255:'未使用'};devices[i]=ty;put(`外部设备 #${i}`,`${names[ty]||'未知设备'} (${hex(ty,2)})`,e,1,'板卡配置，不证明实物存在','extdev.c');put(`外部设备 #${i} · 地址 / 总线`,`${hex(b[e+1],2)} / ${b[e+2]>>4&1}`,e+1,2,'原始 I²C 地址编码，未假设 7 位或 8 位格式','extdev.c');},'extdev.c');
+ walk(18,'外部 I²C 设备表',[0x30,0x40,0x41],3,(e,r,i)=>{const ty=b[e],names={2:'LM89 温度传感器',0x40:'VT1103M',0x41:'PX3540',0x42:'VT1105M',0x4c:'INA219 电流检测',0x4d:'INA209 电流检测',0x4e:'INA3221 三通道电流检测',0x70:'ADT7473 / LM64',0x90:'HDCP EEPROM',255:'未使用'};devices[i]={type:ty,offset:e};put(`外部设备 #${i}`,`${names[ty]||'未知设备'} (${hex(ty,2)})`,e,1,'板卡配置，不证明实物存在','extdev.c');put(`外部设备 #${i} · 地址 / 总线`,`${hex(b[e+1],2)} / ${b[e+2]>>4&1}`,e+1,2,'原始 I²C 地址编码，未假设 7 位或 8 位格式','extdev.c');},'extdev.c');
  walk(20,'物理显示接口表',[0x30,0x40],2,(e,r,i)=>{const ty=b[e],nm={0:'VGA',0x30:'DVI-I',0x31:'DVI-D',0x40:'LVDS',0x45:'TMDS',0x46:'DisplayPort',0x61:'HDMI（Nouveau 枚举）'};put(`接口 #${i}`,`${nm[ty]||'接口编码'} (${hex(ty,2)})`,e,1,'固件声明，不能确定接口是否焊接','conn.c');put(`接口 #${i} · 位置编码`,b[e+1]&15,e+1,1,'连接器位置编号','conn.c');},'conn.c');return devices;
 }
 
@@ -81,7 +81,7 @@ function decodeToken(ctx,id,v,o,len){
  const {b,u16,u32,inside,origin,add,warn}=ctx,ok=inside,resolve=ctx.resolve??(a=>origin+a),limit=ctx.limit??(()=>b.length);
  const group=({B:'BIOS 信息',S:'BIOS 信息',M:'显存配置',C:'时钟配置',P:'性能 / 功耗',I:'初始化 / Falcon',p:'初始化 / Falcon',V:'显存配置',u:'PCI / UEFI',x:'板卡配置',i:'板卡配置','2':'板卡配置',A:'显示接口',D:'显示接口',L:'显示接口',T:'显示接口',U:'显示接口',d:'显示接口',R:'板卡配置'})[id]||'未解码数据';
  const g=group, used=new Uint8Array(len), prefix=`${id} v${v} · `;
- const extra=extraDecoders(ctx,(G,k,val,pp,sz,note,source,target)=>add(G,prefix+k,val,pp,sz,note,target,source));
+ const extra=extraDecoders({...ctx,iccPrefix:prefix},(G,k,val,pp,sz,note,source,target)=>add(G,prefix+k,val,pp,sz,note,target,source));
  const has=(x,w)=>x>=0&&x+w<=len;
  const mark=(x,w)=>used.fill(1,x,x+w);
  const emit=(k,val,p,s,note='',target=null,source=BIT_SOURCE)=>add(g,prefix+k,val,p,s,note,target,source);
@@ -92,7 +92,7 @@ function decodeToken(ctx,id,v,o,len){
  function ptr(x,w,k,note='',fn=null,source=BIT_SOURCE){if(!has(x,w))return null;mark(x,w);const p=o+x,val=read(p,w),t=resolve(val),valid=val!==0&&inside(t);emit(k,val?hex(val,w*2):'NULL',p,w,(val?(valid?'指向文件内数据；子表结构须另行验证':'目标超出文件'):'未配置')+(note?'；'+note:''),valid?t:null,source);if(valid&&fn)fn(t,k);return valid?t:null;}
  const ptrs=(names,w=2,start=0)=>names.forEach((k,j)=>ptr(start+j*w,w,k));
  function memoryType(t){const src='Nouveau M0203 / Envytools';if(!inside(t,4)||b[t]!==0x10){emit('显存信息表 · 版本',ok(t)?hex(b[t],2):'不可读取',t,1,'未支持或超出 Legacy 范围',null,src);return;}const h=b[t+1],r=b[t+2],c=b[t+3];if(h<4||r<1||!inside(t,h+r*c)){warn('显存信息表长度非法');return;}emit('显存信息表',`版本 0x10 · ${c} 条`,t,h,`表头 ${h} B；记录 ${r} B`,null,src);for(let j=0;j<c;j++){const p=t+h+r*j;emit(`显存配置 ${j} · 类型`,({0:'DDR2',1:'DDR3',2:'GDDR3',3:'GDDR5',6:'HBM2',8:'GDDR5X',9:'GDDR6',15:'跳过'})[b[p]&15]||`未知编码 ${hex(b[p]&15,1)}`,p,1,`低四位编码；候选配置而非实测；原始记录 ${raw(p,r)}`,null,src);}}
- function memoryClock(t){const src='NVIDIA Memory Clock Table 0x11';if(!ok(t,6)||b[t]!==0x11)return;const h=b[t+1],r=b[t+2],s=b[t+3],m=b[t+4],c=b[t+5],stride=r+s*m;if(h<6||r<4||(m&&s<1)||!ok(t,h+stride*c)){warn('显存频率表长度非法');return;}emit('显存频率表 · 表头',`0x11 · ${c} 个频段 · 每段 ${m} 个配置`,t,h,`基础记录 ${r} B / Strap ${s} B`,null,src);for(let j=0;j<c;j++){let p=t+h+j*stride;emit(`显存频段 ${j} · 最低频率`,`${u16(p)&0x3fff} MHz`,p,2,'固件频段下限，不是实时频率',null,src);emit(`显存频段 ${j} · 最高频率`,`${u16(p+2)&0x3fff} MHz`,p+2,2,'固件频段上限，不是等效数据率',null,src);for(let k=0;k<m;k++){if(j*m+k>=2048){if(j*m+k===2048)warn("显存频率表配置过多，详细索引展示限制为 2048 项。");break;}let z=p+r+k*s;emit(`频段 ${j} / 配置 ${k} · 时序索引`,b[z],z,1,'指向显存微调记录的索引',null,src);}}}
+
  if(id==='2'&&v===1)ptrs(['I²C 脚本表','外部硬件监控初始化脚本']);
  if(id==='A'&&v===1){ptr(0,2,'DAC 数据表');field(2,1,'DAC 标志');flag(2,0,'DAC 休眠支持');}
  if(id==='B'&&[1,2].includes(v)){
@@ -125,19 +125,25 @@ function decodeToken(ctx,id,v,o,len){
    if(ps===0xff){emitG(G,L+'P-State','0xFF · 未使用',e,1,'Nouveau 会跳过该条目',src);continue}
    emitG(G,L+'P-State',`P${ps}`,e,1,'性能状态编号，数字越小性能越高',src);
    const f=(x,w,k,fmt,note)=>{const v=rd(e,x,len,w);if(v!==null)emitG(G,L+k,fmt?fmt(v):v,e+x,w,note||'',src)};const MHz=n=>`${n} MHz`;
-   if(ver===0x40){f(2,1,'电压表索引',n=>`#${n}`,'指向电压表中的条目号，不是电压值');f(0xb,1,'PCIe 速率',n=>({0:'5.0 GT/s (Gen2)',1:'2.5 GT/s (Gen1)',2:'8.0 GT/s (Gen3)',3:'2.5 GT/s (Gen1)'})[n&3],'Nouveau 取低 2 位；0 在代码中映射为 5.0 GT/s，请以代码为准');
+   if(ver===0x40){if(len>=3){const field=emitG(G,L+'电压表索引','#'+b[e+2],e+2,1,'指向电压表中的条目号，不是电压值',src);ctx.registry?.link(field,'voltage-entry',b[e+2]);}f(0xb,1,'PCIe 速率',n=>({0:'5.0 GT/s (Gen2)',1:'2.5 GT/s (Gen1)',2:'8.0 GT/s (Gen3)',3:'2.5 GT/s (Gen1)'})[n&3],'Nouveau 取低 2 位；0 在代码中映射为 5.0 GT/s，请以代码为准');
     for(let j=0;j<Math.min(snr,16);j++){const q=e+len+j*ssz;if(ssz>=2&&inside(q,2))emitG(G,L+`子频率 ${j}`,`${u16(q)&0x3fff} MHz`,q,2,'低 14 位为频率；所属时钟域依 ROM 而定',src)}}
    else if(ver===0x30||ver===0x35){if(ver===0x30)f(2,2,'脚本指针',hex);f(6,1,'风扇转速');f(7,1,'电压表索引',n=>`#${n}`);f(8,2,'核心频率',MHz);f(0xa,2,'着色器频率',MHz);f(0xc,2,'显存频率',MHz);f(0x10,2,'视频解码频率',MHz);f(0x14,2,'显示频率',MHz)}
    else if(ver===0x25){f(4,1,'风扇转速');f(5,1,'电压表索引',n=>`#${n}`);f(6,2,'核心频率',MHz);f(0xa,2,'着色器频率',MHz);f(0xc,2,'显存频率',MHz)}
    else emitG(G,L+'内容','未解码',e,Math.min(len,32),`版本 ${hex(ver,2)} 的档位记录，公开代码布局不同，保留原始字节`,src)}}
- function voltTable(t){const src=NS+'volt.c',G='电压';if(!inside(t,4))return;const ver=b[t];let hdr,cnt,len;
+ function voltTable(t,upper=limit(t)){const src=NS+'volt.c',G='电压',fits=(p,n)=>inside(p,n)&&p+n<=upper;if(!fits(t,4))return;const ver=b[t];let hdr,cnt,len;
   if(ver===0x12){hdr=5;cnt=b[t+2];len=b[t+1]}else if(ver===0x20){hdr=b[t+1];cnt=b[t+2];len=b[t+3]}else if(ver===0x30||ver===0x40||ver===0x50){hdr=b[t+1];cnt=b[t+3];len=b[t+2]}else{emitG(G,'电压表 · 版本',`${hex(ver,2)}（公开代码未覆盖）`,t,8,'保留原始字节，不做猜测',src);return}
-  if(hdr<4||len<((ver===0x50)?4:2)||!inside(t,hdr+cnt*len)||((ver===0x40||ver===0x50)&&hdr<(ver===0x50?26:18))){warn('电压表长度非法');return}
+  if(hdr<4||len<((ver===0x50)?4:2)||!fits(t,hdr+cnt*len)||((ver===0x40||ver===0x50)&&hdr<(ver===0x50?26:18))){warn('电压表长度非法');return}
   emitG(G,'电压表 · 表头',`版本 ${hex(ver,2)} · ${cnt} 档 · 每档 ${len} B`,t,hdr,`表头 ${hdr} B`,src);
-  if(ver===0x40){emitG(G,'基准电压',mvs(u32(t+4)),t+4,4,'微伏为单位的原始值转换',src);emitG(G,'步进',`${u16(t+8)} µV`,t+8,2,'',src);emitG(G,'VID 掩码',hex(b[t+0xb],2),t+0xb,1,'电压 VID GPIO 位',src);emitG(G,'上限电压',u32(t+0xe)?mvs(u32(t+0xe)):'未设置',t+0xe,4,'为 0 时 Nouveau 由基准+步进推算',src)}
+  if(ver===0x40){const base=u32(t+4),step=(u16(t+8)<<16)>>16,mask=b[t+11],end=base+step*mask,max=u32(t+14)||Math.max(base,end),min=Math.min(base,end);
+   emitG(G,'基准电压',mvs(base),t+4,4,'微伏为单位的原始值转换',src);emitG(G,'步进',step+' µV',t+8,2,'有符号 16 位',src);emitG(G,'VID 掩码',hex(mask,2),t+11,1,'电压 VID GPIO 位',src);emitG(G,'上限电压',mvs(max),t+14,4,'为 0 时 Nouveau 由基准+步进推算',src);
+   for(let i=0;i<cnt;i++){const e=t+hdr+i*len;emitG(G,'电压原始记录 '+i,len+' B',e,len,'volt_entry_parse 对 0x40 无逐记录解释',src);}
+   if(mask&&base&&step&&min>=0&&max<=0xffffffff&&min<=max)for(let i=0;i<=mask;i++){const uv=base+step*i;if(uv>=min&&uv<=max)emitG(G,'计算 VID '+i,mvs(uv),t+4,8,'基准 + VID × 有符号步进；不是原始记录；Nouveau volt/base.c',src);}
+   return;
+  }
   if(ver===0x50){const fl=u32(t+4);emitG(G,'控制方式',fl&1?'PWM':'GPIO VID',t+4,1,'偏移 4 的标志字节，bit0=PWM（Nouveau 注释为“似乎是标志”）',src);emitG(G,'最低电压',mvs(u32(t+0xa)),t+0xa,4,'',src);emitG(G,'最高电压',mvs(u32(t+0xe)),t+0xe,4,'',src);emitG(G,'基准电压',mvs(u32(t+0x12)&0xffffff),t+0x12,4,'低 24 位',src);
    if(fl&1){emitG(G,'PWM 频率',`${Math.round(u32(t+5)/1000)} Hz`,t+5,4,'',src);emitG(G,'PWM 范围',u32(t+0x16),t+0x16,4,'',src)}else{emitG(G,'VID 掩码',hex(b[t+6],2),t+6,1,'',src);emitG(G,'步进',`${u16(t+0x16)} µV`,t+0x16,2,'',src)}}
-  for(let i=0;i<Math.min(cnt,64);i++){const e=t+hdr+i*len;let v=null,vid=null;
+  ctx.registry?.register('voltage-entry',Array.from({length:cnt},(_,i)=>t+hdr+i*len));
+  for(let i=0;i<cnt;i++){const e=t+hdr+i*len;let v=null,vid=null;
    if(ver===0x12||ver===0x20){v=b[e]*10000;vid=b[e+1]}else if(ver===0x30){v=b[e]*10000;vid=b[e+1]>>2}else if(ver===0x50){const x=u32(e);v=x&0x1fffff;vid=(x>>>23)&255}
    if(v!==null)emitG(G,`电压档 ${i}`,mvs(v),e,len,`VID 编码 ${hex(vid,2)}；性能表里的“电压表索引”指向这里`,src)}}
  function vmapTable(t){const src=NS+'vmap.c',G='电压';if(!inside(t,4))return;const ver=b[t],hdr=b[t+1],len=b[t+2],cnt=b[t+3];if(ver!==0x10&&ver!==0x20){emitG(G,'电压映射表 · 版本',`${hex(ver,2)}（公开代码未覆盖）`,t,4,'保留原始字节',src);return}
@@ -173,7 +179,7 @@ function decodeToken(ctx,id,v,o,len){
    emitG(G,L+'入口地址 (falcon)',hex(ia,8),a+8,4,note,src);emitG(G,L+'参数地址 (falcon)',hex(aa,8),a+0xc,4,note,src);emitG(G,L+'引导加载地址 (falcon)',hex(bp+b0,8),a+0x10,4,'= 偏移 0x10 与 0x18 之和',src);
    if(bs>=0&&ok(a+0x30,bs+cs)&&ok(a+0x30+dof,ds)){const bf=a+0x30,cf=bf+bs,df=a+0x30+dof;emitG(G,L+'引导段 (文件内)',`${bs} 字节`,bf,Math.max(1,Math.min(bs,32)),'位于描述符 +0x30',src,ok(bf)?bf:null);emitG(G,L+'代码段 (文件内)',`${cs} 字节`,cf,Math.max(1,Math.min(cs,32)),'紧随引导段',src,ok(cf)?cf:null);emitG(G,L+'数据段 (文件内)',`${ds} 字节 → falcon 地址 ${hex(da,8)}`,df,Math.max(1,Math.min(ds,32)),'偏移来自描述符 +0x24',src,ok(df)?df:null)}else emitG(G,L+'段大小',`引导 ${bs} / 代码 ${cs} / 数据 ${ds}`,a+0x18,0x18,'数值不合理，布局可能不同，保留原值',src)}}
   if(id==='P'&&v===2){
-   const dec={0:perfTable,4:t=>{if(!decodeMemoryClock(ctx,t,limit(t)))extra.nested(t,'rammap');},8:t=>extra.nested(t,'timing'),12:voltTable,16:thermTable,32:vmapTable,40:extra.icc,44:powerTable,48:boostTable,52:cstepTable,56:vpstate,88:fanTable};
+   const dec={0:perfTable,4:t=>{if(b[t]===0x11){if(!decodeMemoryClock(ctx,t,bounded(t))){warn('显存频率表 0x11：表头或记录长度不支持；未使用旧 rammap 解码');emit('显存频率表 · 未支持布局',hex(b[t],2),t,1,'保留原始字节，不回退旧版本');}}else extra.nested(t,'rammap');},8:t=>extra.nested(t,'timing'),12:t=>voltTable(t,bounded(t)),16:thermTable,32:vmapTable,40:extra.icc,44:powerTable,48:boostTable,52:cstepTable,56:vpstate,88:fanTable};
    const legacy={12:'电压表',32:'电压映射表',44:'功耗预算',48:'Boost 表',52:'时钟步进表',88:'风扇表'};
    // Bound each new decoder by the next distinct directory pointer; preserve original pointers.
    const targets=[];for(let x=0;x+4<=len&&x<perfNames.length*4;x+=4){const a=u32(o+x);const t=resolve(a);if(a&&inside(t))targets.push(t);}

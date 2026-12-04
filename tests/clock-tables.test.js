@@ -12,3 +12,5 @@ test('Both Pascal clock programming base sizes retain slave/VFE offsets',()=>{
 test('GDDR5X memory clock 0x11 supports 26-byte straps and exact Vref flag',()=>{
  const b=new Uint8Array(26+20+26),v=new DataView(b.buffer);b.set([17,26,20,26,1,1]);v.setUint16(26,100,true);v.setUint16(28,5005,true);v.setUint32(35,123|(321<<9)|(17<<20),true);b[46]=3;b[47]=128;b[54]=128;b[56]=64;const a=fixture(b);assert(decodeMemoryClock(a,0,b.length));assert.equal(a.value('Entry 0 · 最高频率'),'5005 MHz');assert.equal(a.value('Config0 写入设置0'),321);assert.equal(a.value('Strap 0 · GDDR5X 内部 VrefC'),'50%');assert.equal(a.value('Strap 0 · 时序条目索引'),'#3');assert(!decodeMemoryClock(a,0,b.length-1));
 });
+
+test('0x11 short headers fail and partial straps never read missing reserved tail',()=>{const b=new Uint8Array(26+20+11);b.set([17,26,20,11,1,1]);const a=fixture(b);assert(decodeMemoryClock(a,0,b.length));assert.equal(a.value('Strap 布局状态'),'11 B');assert.equal(a.value('Strap 0 · 保留字节 +0x0B'),undefined);b[1]=6;assert(!decodeMemoryClock(fixture(b),0,b.length));});

@@ -44,4 +44,4 @@ export function groupRecords(items){
 }
 export const isUnknown=f=>/未解码区|剩余原始区|Unknown \+/.test(f.key)||/未覆盖|未支持|不支持或损坏|未展开/.test(f.value)||/未支持的版本|未确认字段含义/.test(f.note||'');
 export const isNull=f=>f.value==='NULL';
-export const isDecoded=f=>!isUnknown(f)&&!isNull(f)&&!/超出文件/.test(f.note||'')&&(f.target==null||!/^0x[0-9a-f]+$/i.test(f.value));
+export const isDecoded=f=>f.confidence!=='candidate'&&f.confidence!=='unknown'&&f.confidence!=='simulation'&&!/候选|待确认|未证实|未验证|candidate/i.test([f.key,f.value,f.note].join(' '))&&!isUnknown(f)&&!isNull(f)&&!/超出文件/.test(f.note||'')&&(f.target==null||!/^0x[0-9a-f]+$/i.test(f.value));

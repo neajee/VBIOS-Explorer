@@ -1,5 +1,6 @@
 // UI keys are independent of the parser's legacy Chinese report schema.
 export const labels={
+ tableDirectory:['Table directory','数据表目录'],tableName:['Table / structure','表 / 结构'],tableSummary:['Summary','摘要'],fieldCount:['fields','字段'],recordCount:['records','记录'],recordName:['Record','记录'],tableHeader:['Header / metadata','表头 / 元数据'],close:['Close','关闭'],
  title:['GPU firmware workbench','GPU 固件工作台'],toolbar:['Toolbar','工具栏'],
  open:['Open ROM','导入 ROM'],compare:['Open comparison ROM','导入对比 ROM'],replaceB:['Replace comparison ROM','更换对比 ROM'],export:['Export JSON','导出 JSON'],
  light:['Light','浅色'],dark:['Dark','深色'],loading:['Analyzing ROM…','正在解析 ROM…'],

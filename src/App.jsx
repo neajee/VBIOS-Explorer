@@ -3,6 +3,7 @@ import {analyze} from './core/load.js';
 import {validSize} from './core/format.js';
 import {tr,groupName,localize,fieldValue,pages} from './i18n/index.js';
 import Fields from './components/Fields.jsx';
+import {groupTables} from './core/grouping.js';
 import Toolbar from './components/Toolbar.jsx';
 import HexView from './components/HexView.jsx';
 import Compare from './components/Compare.jsx';
@@ -40,8 +41,8 @@ export default function App(){
   finally{if(requests.current[slot]===ctl)setBusy(x=>({...x,[slot]:false}));}
  }
  const onFiles=e=>{e.preventDefault();dragDepth.current=0;setDragging(false);const f=e.dataTransfer.files;if(f[0])load('A',f[0]);if(f[1])load('B',f[1]);};
- const fields=useMemo(()=>!a?[]:a.report.fields.filter(f=>token?f.key.startsWith(token+' v'):f.group===page),[a,page,token]);
- const counts=useMemo(()=>{const m=new Map();for(const f of a?.report.fields||[])m.set(f.group,(m.get(f.group)||0)+1);return m;},[a]);
+ const fields=useMemo(()=>!a?[]:a.report.fields.filter(f=>token?f.key.startsWith(token+' v'):(page==='性能 / 功耗'?f.key.startsWith('P v'):f.group===page)),[a,page,token]);
+ const counts=useMemo(()=>{const m=new Map(),groups=new Map();for(const f of a?.report.fields||[]){if(!groups.has(f.group))groups.set(f.group,[]);groups.get(f.group).push(f);}for(const [g,fs] of groups)m.set(g,g==='BIT 数据表'?fs.length:groupTables(g==='性能 / 功耗'?a.report.fields.filter(f=>f.key.startsWith('P v')):fs).length);return m;},[a]);
  function exportJson(){if(!a)return;const url=URL.createObjectURL(new Blob([JSON.stringify({format:'VBIOS Explorer 4.0',A:a.report,B:b?.report??null},null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='vbios-report.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  const summary=useMemo(()=>{
   if(!a)return [];
@@ -66,7 +67,7 @@ export default function App(){
     {error&&<p role="alert" className="warning">{error}</p>}
     {!a?<section className="empty"><div><div className="big">▧</div><h2>{t('empty')}</h2><p className="muted">{t('hint')}</p><div className="actions" style={{justifyContent:'center',marginTop:18}}><button className="primary" onClick={()=>refA.current?.click()}>{t('open')}</button></div></div></section>:page==='十六进制'?<HexView key={revision} rom={a} {...{lang,offset,setOffset,selection,setSelection}}/>:page==='BIOS 对比'?<Compare key={revision} {...{a,b,lang,jump}} openB={()=>refB.current?.click()}/>:<>
      {page==='概览'&&<><div className="cards overview-cards">{summary.map(([k,v,m])=><div className="card" key={k}><div className="k">{k}</div><div className={'metric'+(m?' m':'')} title={String(v??'—')}>{v??'—'}</div></div>)}</div>{a.report.warnings.length>0&&<div className="warnings">{a.report.warnings.slice(0,100).map((w,i)=><p className="warning" key={i}>⚠ {localize(lang,w)}</p>)}</div>}</>}
-     <Fields key={page+'-'+(token??'')+'-'+revision} {...{fields,lang,jump,token}} section={page} allFields={a.report.fields} onToken={setToken}/>
+     <Fields key={page+'-'+(token??'')+'-'+revision} {...{fields,lang,jump,token}} section={page} allFields={a.report.fields} {...{theme,setTheme,setLang}}/>
     </>}
    </div></main>
   </div>

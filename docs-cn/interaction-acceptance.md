@@ -14,3 +14,7 @@ Reference: the maintainer-supplied VBIOS Explorer v3 HTML (fieldsPanel, detailRo
 | Language switch | Not present in v3 | Preserve the same field identities and open state in React |
 
 The release workflow checks the production HTML through a file URL in offline Chromium. Test fixtures are never bundled. This validates interaction and offline operation in Chromium, not hardware capability or every browser.
+
+## 4.0.7 table directory
+
+The main view now groups fields by table; native dialogs provide table and record selectors, local search, bounded pagination, raw bytes and offset navigation. Theme/language switches inside dialogs preserve the selected table and record. Escape closes the dialog. Structured comparison groups changed fields by table. JSON export is unchanged.

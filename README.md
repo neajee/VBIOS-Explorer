@@ -6,9 +6,13 @@
 
 A lightweight, open-source GPU VBIOS workbench built with **React, JavaScript, and Vite**. Analyze firmware locally in your browser, with no account, backend, or ROM uploads. The production build is a single self-contained HTML file.
 
-**Release:** [v4.1.0 — single-file HTML](https://github.com/neajee/VBIOS-Explorer/releases/tag/v4.1.0) · [Release notes](docs-cn/release-v4.1.0.md)
+**Release:** [v4.1.2 — single-file HTML](https://github.com/neajee/VBIOS-Explorer/releases/tag/v4.1.2) · [Release notes](docs-cn/release-v4.1.2.md)
 
 ## Screenshots
+
+**A/B/C overview**
+
+![Automatic multi-ROM overview](docs/screenshots/overview.png)
 
 **Light theme**
 
@@ -28,7 +32,7 @@ Screenshots from the built HTML in Chromium using a test-only synthetic fixture.
 - Automatic chart-only Overview: A/B/C comparison, firmware image layout, supported power limits, performance clock encodings and fan curves.
 - Horizontal record matrices with pinned headings, pagination and linked-record navigation.
 - Falcon firmware metadata, bounded candidate FUC5 instruction previews and classic initialization scripts (inspection only).
-- Hexadecimal viewer, byte inspection, offset jumps, byte search, two-ROM comparison and JSON export.
+- Hexadecimal viewer, byte inspection, offset jumps, byte search, A/B and A/C comparison, top-bar ROM selection and JSON export.
 - English and Simplified Chinese interface, light/dark themes. English decoder terminology coverage is incremental; unknown or untranslated legacy descriptions remain visible.
 - Worker-based parsing, file-size limits, pagination, and cancellable imports.
 

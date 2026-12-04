@@ -58,9 +58,13 @@ export default function App(){
  return <div className="app" data-language={lang} onDragEnter={e=>{if(Array.from(e.dataTransfer.types).includes('Files')){e.preventDefault();dragDepth.current++;setDragging(true);}}} onDragOver={e=>e.preventDefault()} onDragLeave={()=>{dragDepth.current=Math.max(0,dragDepth.current-1);if(!dragDepth.current)setDragging(false);}} onDrop={onFiles}>
   <header>
    <div className="brand"><div className="logo">V</div><strong>VBIOS Explorer</strong></div>
-   {a&&<button className="primary import-action" title="Ctrl+O" onClick={()=>refA.current?.click()}>{t('open')}</button>}
-   {a&&<><button className="rom-import" onClick={()=>refB.current?.click()}>{b?t('replaceB'):t('importB')}</button><button className="rom-import" onClick={()=>refC.current?.click()}>{c?t('replaceC'):t('importC')}</button></>}
+   <div className="rom-nav" role="group" aria-label={lang==='zh'?'ROM 文件管理':'ROM file management'}>
+    <button className="primary import-action" title="Ctrl+O" onClick={()=>refA.current?.click()}>{a?(lang==='zh'?'更换基准 A':'Replace ROM A'):t('open')}</button>
+    <button className="rom-import" disabled={!a} onClick={()=>refB.current?.click()}>{b?t('replaceB'):t('importB')}</button>
+    <button className="rom-import" disabled={!a} onClick={()=>refC.current?.click()}>{c?t('replaceC'):t('importC')}</button>
+   </div>
    <div className="grow"/>
+   {a&&page!=='概览'&&loaded.length>1&&<label className="rom-picker">{page==='BIOS 对比'?t('compareTarget'):t('currentROM')}<select aria-label={page==='BIOS 对比'?t('compareTarget'):t('currentROM')} value={page==='BIOS 对比'?compareSlot:selected} onChange={e=>{if(page==='BIOS 对比'){setPair(e.target.value);setRevision(x=>x+1);}else switchROM(e.target.value);}}>{loaded.filter(([s])=>page!=='BIOS 对比'||s!=='A').map(([s,rom])=><option key={s} value={s}>ROM {s} · {rom.name}</option>)}</select></label>}
    <Toolbar {...{lang,setLang,theme,setTheme}} canExport={Boolean(a)} onExport={exportJson}/>
    <input hidden type="file" accept=".rom,.bin,.bios,.dat" ref={refA} onChange={e=>{load('A',e.target.files[0]);e.target.value='';}}/>
    <input hidden type="file" accept=".rom,.bin,.bios,.dat" ref={refB} onChange={e=>{load('B',e.target.files[0]);e.target.value='';}}/>
@@ -69,10 +73,10 @@ export default function App(){
   <div className="shell">
    <aside><nav aria-label={t('resultGroup')}>{sections.map(([label,items])=><div className="navgroup" key={label||'overview'}>{label&&<div className="label">{t(label)}</div>}{items.filter(p=>!a||!optional.has(p)||counts.get(p)||p===page).map(p=><button key={p} title={groupName(lang,p)} className={'nav'+(page===p?' active':'')} aria-current={page===p?'page':undefined} disabled={!a&&p!=='概览'} onClick={()=>{go(p);setRevision(r=>r+1);}}><span className="navname">{groupName(lang,p)}</span>{p!=='概览'&&counts.get(p)>0&&<span className="num">{counts.get(p)}</span>}</button>)}</div>)}</nav></aside>
    <main ref={mainRef}><div className="wrap">
-    <div className="topline"><div><h1>{a?groupName(lang,page):t('title')}</h1><p className="muted">{sub}</p></div>{a&&page!=='概览'&&loaded.length>1&&<label className="rom-picker">{page==='BIOS 对比'?t('compareTarget'):t('currentROM')}<select aria-label={page==='BIOS 对比'?t('compareTarget'):t('currentROM')} value={page==='BIOS 对比'?compareSlot:selected} onChange={e=>{if(page==='BIOS 对比'){setPair(e.target.value);setRevision(x=>x+1);}else switchROM(e.target.value);}}>{loaded.filter(([s])=>page!=='BIOS 对比'||s!=='A').map(([s,rom])=><option key={s} value={s}>ROM {s} · {rom.name}</option>)}</select></label>}</div>
+    <div className="topline"><div><h1>{a?groupName(lang,page):t('title')}</h1><p className="muted">{sub}</p></div></div>
     {(busy.A||busy.B||busy.C)&&<p role="status" className="warning">{t('loading')} {busy.A?'A':''} {busy.B?'B':''} {busy.C?'C':''}</p>}
     {error&&<p role="alert" className="warning">{error}</p>}
-    {!a?<section className="empty"><div><div className="big">▧</div><h2>{t('empty')}</h2><p className="muted">{t('hint')}</p><div className="actions" style={{justifyContent:'center',marginTop:18}}><button className="primary" onClick={()=>refA.current?.click()}>{t('open')}</button></div></div></section>:page==='十六进制'?<HexView key={revision} rom={current} {...{lang,offset,setOffset,selection,setSelection}}/>:page==='BIOS 对比'?<Compare key={revision+'-'+compareSlot} a={a} b={roms[compareSlot]} labelB={compareSlot} lang={lang} jump={(n,s)=>jump(n,s,'A')} openB={()=> (compareSlot==='C'?refC:refB).current?.click()}/>:<>
+    {!a?<section className="empty"><div><div className="big">▧</div><h2>{t('empty')}</h2><p className="muted">{t('hint')}</p></div></section>:page==='十六进制'?<HexView key={revision} rom={current} {...{lang,offset,setOffset,selection,setSelection}}/>:page==='BIOS 对比'?<Compare key={revision+'-'+compareSlot} a={a} b={roms[compareSlot]} labelB={compareSlot} lang={lang} jump={(n,s)=>jump(n,s,'A')} openB={()=> (compareSlot==='C'?refC:refB).current?.click()}/>:<>
      {page==='概览'?<><div className="cards overview-cards">{summaryLabels.map((k,i)=><div className="card" key={k}><div className="k">{k}</div>{summary.map(s=><div className={'metric'+(i===0?' m':'')} key={s.slot} title={String(s.values[i]??'—')}>{summary.length>1&&<span className="summary-slot" style={{color:SLOT_COLORS[s.slot]}}>{s.slot}</span>}{s.values[i]??'—'}</div>)}</div>)}</div><OverviewDashboard roms={roms} lang={lang}/></>:<Fields key={page+'-'+selected+'-'+(token??'')+'-'+revision} {...{fields,lang,jump,token}} section={page} allFields={current.report.fields}/>}
     </>}
    </div></main>

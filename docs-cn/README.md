@@ -4,9 +4,13 @@
 
 基于 React、JavaScript 与 Vite 的开源 GPU VBIOS 查看工具。ROM 在浏览器本地读取和解析，无需账号、后端或物理显卡。生产构建输出单个 HTML 文件。
 
-**版本：** [v4.1.0 单文件 HTML](https://github.com/neajee/VBIOS-Explorer/releases/tag/v4.1.0) · [版本更新说明](release-v4.1.0.md)
+**版本：** [v4.1.2 单文件 HTML](https://github.com/neajee/VBIOS-Explorer/releases/tag/v4.1.2) · [版本更新说明](release-v4.1.2.md)
 
 ## 界面截图
+
+**A/B/C 概览对照**
+
+![自动对照概览](../docs/screenshots/overview.png)
 
 **浅色主题**
 
@@ -23,10 +27,10 @@
 - PCI Option ROM、UEFI、BIT Token 与 DCB 表解析。
 - 已知版本的显存类型、Strap、频率、时序、PLL、电压、功耗、温控、GPIO 等数据。
 - GP104 性能功耗深度结构、Ada/Blackwell VFE 以及 RTX 5060 镜像映射。
-- 概览支持 A/B/C 自动对照，只展示四项基本信息及实际可用的镜像布局、功耗限制、性能档位和风扇曲线；无表格、折叠或点击控件。其他分类页可切换当前 ROM。
+- 概览支持 A/B/C 自动对照，只展示四项基本信息及实际可用的镜像布局、功耗限制、性能档位和风扇曲线；无表格、折叠或点击控件。顶部导航统一导入 A/B/C，其他分类页在顶部导航下拉切换当前 ROM。
 - 同类记录横排、固定行列标题、分页与跨表关联跳转。
 - Falcon 微码目录、候选 FUC5 指令预览及经典初始化脚本静态查看。
-- 十六进制查看、地址跳转、字节搜索、双 ROM 对比与 JSON 导出。
+- 十六进制查看、地址跳转、字节搜索、A/B、A/C 详细对比与 JSON 导出。
 - 简体中文和 English 界面、深浅色主题；英文解析术语仍在扩充。
 - Web Worker、32 MiB 文件限制、30 秒解析超时及分页。
 - 仅分析用户主动导入的文件，不内置演示 ROM。

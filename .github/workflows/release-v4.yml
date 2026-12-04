@@ -1,4 +1,4 @@
-name: Verified v4.1.0 overview refresh
+name: Verified single-file release v4.1.2
 on:
   push:
     branches: [main]
@@ -16,9 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      TAG: v4.1.0
-      EXPECTED_OLD_TAG: 10e3e7c7c278ed5f55c6b75465eb649505f184b229a56f9ac767b381be10fb2e
-      EXPECTED_OLD_HTML_SHA256: b99632e42e6e816cb92d077b285cc7a97f3d8a35d2eea89ca805b3acc59a9584
+      TAG: v4.1.2
     steps:
       # checkout@v4 initializes SHA-1 by default. Match the event object format.
       # Fetch the exact event commit, including the PR merge commit when applicable.
@@ -61,21 +59,18 @@ jobs:
           test -f build.toml
           echo "sha=$actual" >> "$GITHUB_OUTPUT"
           git log -1 --oneline
-      - name: Check explicitly authorized existing release
+      - name: Check release is new
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           test "v$(node -p 'require("./package.json").version')" = "$TAG"
-          test -s docs-cn/release-v4.1.0.md
-          existing="$(git ls-remote --tags origin "refs/tags/$TAG" | cut -f1)"
-          test "$existing" = "$EXPECTED_OLD_TAG"
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets,body > "$RUNNER_TEMP/old-release.json"
-          node -e 'const r=require(process.argv[1]); if(r.isDraft||r.assets.length!==1||r.assets[0].name!=="VBIOS-Explorer.html")process.exit(1)' "$RUNNER_TEMP/old-release.json"
-          node -e 'process.stdout.write(require(process.argv[1]).body)' "$RUNNER_TEMP/old-release.json" > "$RUNNER_TEMP/old-release-notes.md"
-          mkdir -p "$RUNNER_TEMP/old-release"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern VBIOS-Explorer.html --dir "$RUNNER_TEMP/old-release"
-          echo "$EXPECTED_OLD_HTML_SHA256  $RUNNER_TEMP/old-release/VBIOS-Explorer.html" | sha256sum -c -
+          test -s docs-cn/release-v4.1.2.md
+          existing="$(git ls-remote --tags origin "refs/tags/$TAG")"
+          if [[ -n "$existing" ]]; then
+            echo "::error::Tag $TAG already exists; refusing to overwrite"
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -131,7 +126,7 @@ jobs:
           name: final-browser-failure
           path: qa-failure/
           if-no-files-found: ignore
-      - name: Relocate exact tag and refresh existing HTML asset
+      - name: Publish exact validated commit with one HTML asset
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FINAL_SHA: ${{ steps.docs.outputs.sha }}
@@ -140,23 +135,10 @@ jobs:
           test "$(git rev-parse HEAD)" = "$FINAL_SHA"
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$FINAL_SHA"
           cp dist/index.html "$RUNNER_TEMP/VBIOS-Explorer.html"
+          git tag "$TAG" "$FINAL_SHA"
           gh auth setup-git
-          test "$(git ls-remote origin "refs/tags/$TAG" | cut -f1)" = "$EXPECTED_OLD_TAG"
-          # Only this specific prior release may be replaced. Never blindly force a tag.
-          git push --force-with-lease="refs/tags/$TAG:$EXPECTED_OLD_TAG" origin "$FINAL_SHA:refs/tags/$TAG"
-          rollback() {
-            local rc=$?
-            trap - ERR
-            echo "::error::Refresh failed; attempting to restore original tag and release"
-            git fetch --no-tags --depth=1 origin "$EXPECTED_OLD_TAG" || true
-            git push --force-with-lease="refs/tags/$TAG:$FINAL_SHA" origin "$EXPECTED_OLD_TAG:refs/tags/$TAG" || true
-            gh release upload "$TAG" "$RUNNER_TEMP/old-release/VBIOS-Explorer.html" --repo "$GITHUB_REPOSITORY" --clobber || true
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/old-release-notes.md" || true
-            exit "$rc"
-          }
-          trap rollback ERR
-          gh release upload "$TAG" "$RUNNER_TEMP/VBIOS-Explorer.html" --repo "$GITHUB_REPOSITORY" --clobber
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "VBIOS Explorer v4.1.0" --notes-file docs-cn/release-v4.1.0.md
+          git push origin "refs/tags/$TAG"
+          gh release create "$TAG" "$RUNNER_TEMP/VBIOS-Explorer.html" --repo "$GITHUB_REPOSITORY" --verify-tag --title "VBIOS Explorer v4.1.2" --notes-file docs-cn/release-v4.1.2.md
           test "$(git ls-remote origin "refs/tags/$TAG" | cut -f1)" = "$FINAL_SHA"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,url,assets > "$RUNNER_TEMP/release.json"
           node -e 'const r=require(process.argv[1]); if(r.assets.length!==1||r.assets[0].name!=="VBIOS-Explorer.html")process.exit(1); console.log(r)' "$RUNNER_TEMP/release.json"
@@ -165,4 +147,3 @@ jobs:
           cmp "$RUNNER_TEMP/VBIOS-Explorer.html" "$RUNNER_TEMP/release-download/VBIOS-Explorer.html"
           VBIOS_HTML="$RUNNER_TEMP/release-download/VBIOS-Explorer.html" npm run test:browser
           sha256sum "$RUNNER_TEMP/release-download/VBIOS-Explorer.html"
-          trap - ERR

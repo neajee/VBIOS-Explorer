@@ -3,6 +3,7 @@ import {analyze} from './core/load.js';
 import {validSize} from './core/format.js';
 import {tr,groupName,localize,fieldValue,pages} from './i18n/index.js';
 import Fields from './components/Fields.jsx';
+import Toolbar from './components/Toolbar.jsx';
 import HexView from './components/HexView.jsx';
 import Compare from './components/Compare.jsx';
 const pref=(key,fallback)=>{try{return localStorage.getItem(key)||fallback;}catch{return fallback;}};
@@ -53,9 +54,7 @@ export default function App(){
    <div className="brand"><div className="logo">V</div><strong>VBIOS Explorer</strong></div>
    {a&&<button className="primary import-action" title="Ctrl+O" onClick={()=>refA.current?.click()}>{t('open')}</button>}
    <div className="grow"/>
-   <select aria-label="Language" value={lang} onChange={e=>setLang(e.target.value)}><option value="en">English</option><option value="zh">简体中文</option></select>
-   <button className="ghost" onClick={()=>setTheme(theme==='dark'?'light':'dark')}>{t(theme==='dark'?'light':'dark')}</button>
-   {a&&<button onClick={exportJson}>{t('export')}</button>}
+   <Toolbar {...{lang,setLang,theme,setTheme}} canExport={Boolean(a)} onExport={exportJson}/>
    <input hidden type="file" accept=".rom,.bin,.bios,.dat" ref={refA} onChange={e=>{load('A',e.target.files[0]);e.target.value='';}}/>
    <input hidden type="file" accept=".rom,.bin,.bios,.dat" ref={refB} onChange={e=>{load('B',e.target.files[0]);e.target.value='';}}/>
   </header>
@@ -66,10 +65,9 @@ export default function App(){
     {(busy.A||busy.B)&&<p role="status" className="warning">{t('loading')} {busy.A?'A':''} {busy.B?'B':''}</p>}
     {error&&<p role="alert" className="warning">{error}</p>}
     {!a?<section className="empty"><div><div className="big">▧</div><h2>{t('empty')}</h2><p className="muted">{t('hint')}</p><div className="actions" style={{justifyContent:'center',marginTop:18}}><button className="primary" onClick={()=>refA.current?.click()}>{t('open')}</button></div></div></section>:page==='十六进制'?<HexView key={revision} rom={a} {...{lang,offset,setOffset,selection,setSelection}}/>:page==='BIOS 对比'?<Compare key={revision} {...{a,b,lang,jump}} openB={()=>refB.current?.click()}/>:<>
-     {page==='概览'&&<><div className="cards">{summary.filter(([,v])=>v).map(([k,v,m])=><div className="card" key={k}><div className="k">{k}</div><div className={'metric'+(m?' m':'')}>{v}</div></div>)}</div>{a.report.warnings.length>0&&<div className="warnings">{a.report.warnings.slice(0,100).map((w,i)=><p className="warning" key={i}>⚠ {localize(lang,w)}</p>)}</div>}</>}
+     {page==='概览'&&<><div className="cards overview-cards">{summary.map(([k,v,m])=><div className="card" key={k}><div className="k">{k}</div><div className={'metric'+(m?' m':'')} title={String(v??'—')}>{v??'—'}</div></div>)}</div>{a.report.warnings.length>0&&<div className="warnings">{a.report.warnings.slice(0,100).map((w,i)=><p className="warning" key={i}>⚠ {localize(lang,w)}</p>)}</div>}</>}
      <Fields key={page+'-'+(token??'')+'-'+revision} {...{fields,lang,jump,token}} section={page} allFields={a.report.fields} onToken={setToken}/>
     </>}
-    {a&&<p className="foot">{t('footer')} {lang==='en'&&t('partial')}</p>}
    </div></main>
   </div>
   {dragging&&<div className="drop-overlay">{t('dropHint')}</div>}

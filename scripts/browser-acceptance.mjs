@@ -22,7 +22,7 @@ const check=async (locator,count,label)=>{
 const openCount=(n,label)=>check('tr.detail',n,label);
 const rows=()=>page.locator('tr.frow');
 const nav=name=>page.locator('.nav').filter({hasText:name});
-const theme=()=>page.locator('header button.ghost');
+const theme=()=>page.locator('[data-action=theme]');
 const load=async (slot,variant)=>page.locator('input[type=file]').nth(slot).setInputFiles({name:'test-fixture-'+(slot?'b':'a')+'.rom',mimeType:'application/octet-stream',buffer:Buffer.from(createTestROM(variant))});
 try{
  await page.goto(pathToFileURL(html).href);
@@ -39,6 +39,13 @@ try{
  assert.equal(await page.getByRole('button',{name:'导出 JSON',exact:true}).count(),0);
  await load(0,0);
  await rows().first().waitFor({timeout:15000});
+ assert.equal(await page.locator('.overview-cards .card').count(),7);
+ const sizes=await page.locator('.overview-cards .card').evaluateAll(cards=>cards.map(c=>({w:c.offsetWidth,h:c.offsetHeight})));
+ assert.ok(sizes.every(s=>Math.abs(s.w-sizes[0].w)<=1&&Math.abs(s.h-sizes[0].h)<=1&&s.h<=100));
+ assert.equal(await page.locator('main .foot').count(),0);
+ assert.equal(await page.locator('header select').count(),0);
+ assert.equal(await page.locator('.compact-tools button').count(),3);
+ console.log('PASS: compact equal-sized overview cards and icon-only toolbar');
  assert.equal(await page.locator('header .import-action').count(),1);
  assert.equal(await page.getByRole('button',{name:'导入对比 ROM',exact:true}).count(),0);
  await nav('BIOS 对比').click();
@@ -56,9 +63,11 @@ try{
  await openCount(1,'theme switch preserves expansion');
  assert.equal(await page.locator('.nav.active').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
  assert.equal(await page.locator('.nav:not(.active)').first().evaluate(el=>getComputedStyle(el).color),'rgb(245, 245, 245)');
- await page.locator('header select').selectOption('en');
+ await page.locator('[data-action=language]').click();
+ await page.getByRole('columnheader',{name:'Description',exact:true}).waitFor();
  await openCount(1,'English switch preserves expansion');
- await page.locator('header select').selectOption('zh');
+ await page.locator('[data-action=language]').click();
+ await page.getByRole('columnheader',{name:'说明',exact:true}).waitFor();
  await openCount(1,'Chinese switch preserves expansion');
  assert.equal(await page.locator('tr.frow.open td').first().textContent(),selectedKey);
  await page.locator('input.search').fill('显存配置');

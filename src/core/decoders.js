@@ -1,6 +1,7 @@
 // Version-aware ROM subtable decoders, migrated from v3.1.
 import {hex} from './format.js';
 import {decodePowerSubtable} from './power-tables.js';
+import {decodeClockTable,decodeMemoryClock} from './clock-tables.js';
 /* Version-aware BIT decoder. Read-only; no script execution. */
 const perfNames=['性能状态表','显存频率表','显存时序微调表','功耗控制表','温度控制表','温度传感器表','散热器表','性能初始化脚本','连续虚拟分档表','Ventura 表','功率传感器表','功耗策略表','P-State 时钟范围表','电压频率表','虚拟 P-State 表','功耗拓扑表','漏电功耗表','性能测试规范表','温度通道表','温度校正表','温度策略表','P-State 显存频率表','风扇散热器表','风扇策略表','电流变化率 DI/DT 表','风扇测试表','电压轨表','电压设备表','电压策略表','低功耗总表','PCIe 低功耗表','PCIe 平台低功耗表','图形引擎低功耗表','显存系统低功耗表','显示引擎低功耗表','GC6 低功耗表','PSI 低功耗表','温度监测表','超频表','NVLink 低功耗表'];
 const BIT_SOURCE='NVIDIA BIT 公开规范';
@@ -100,7 +101,7 @@ function decodeToken(ctx,id,v,o,len){
   if(v===1){field(10,2,'板卡 ID');field(12,2,'启动消息帧数');field(14,3,'修改日期原始值');}
   else{field(10,2,'启动消息帧数');field(12,4,'保留字段','未赋予含义');field(16,1,'POST 最大显示头数');field(17,1,'显存容量报告方式','影响容量显示方式，不决定实际容量');field(18,1,'水平缩放系数');field(19,1,'垂直缩放系数');ptr(20,2,'数据范围表');ptr(22,2,'ROMpacks 表');ptr(24,2,'已应用 ROMpack 索引表');field(26,1,'ROMpack 最大索引数量');field(27,1,'已应用 ROMpack 数量');field(28,1,'外部模块标志');flag(28,1,'无显示协处理器构建标志','固件声明，不证明硬件状态');ptr(29,4,'压缩信息表');}
  }
- if(id==='C'&&v===2){ptr(0,4,'PLL 锁相环信息表','PLL 频率限制',extra.pll);ptrs(['VBE 模式像素时钟表','时钟域表','时钟编程表','NAFLL 表','ADC 表','频率控制器表'],4,4);}
+ if(id==='C'&&v===2){ptr(0,4,'PLL 锁相环信息表','PLL 频率限制',extra.pll);ptr(4,4,'VBE 模式像素时钟表');ptr(8,4,'时钟域表','',t=>decodeClockTable(ctx,t,'时钟域表','domain',limit(t)));ptr(12,4,'时钟编程表','',t=>decodeClockTable(ctx,t,'时钟编程表','program',limit(t)));ptrs(['NAFLL 表','ADC 表','频率控制器表'],4,16);}
  if(id==='C'&&v===1){ptr(0,4,'PLL 寄存器表');ptr(4,4,'时钟切换脚本');ptr(8,2,'PLL 信息表','PLL 频率限制',extra.pll);ptr(10,4,'固定频率表');ptr(14,2,'FIFO 表');ptr(16,2,'抗噪 PLL 表');}
  if(id==='D'&&v===1)ptrs(['面板 VESA 时序表','平板显示器内部配置表']);
  if(id==='I'&&v===1){ptr(0,2,'设备初始化脚本表','静态解码，不执行',t=>{for(let i=0;i<64&&inside(t+i*2,2);i++){const d=u16(t+i*2);if(!d)break;let e=resolve(d);emit(`脚本 #${i}`,inside(e)?'初始化脚本':'无效位置',t+i*2,2,'脚本入口',inside(e)?e:null,'Nouveau bios/init.c');if(!inside(e))break;for(let j=0;j<128&&inside(e);j++){const op=b[e],sz=({0x71:1,0x74:3,0x75:2,0x76:2,0x7a:9})[op];if(!sz||!inside(e,sz)){emit(`脚本 #${i} · 指令 ${j}`,`停止：未支持操作码 ${hex(op,2)}`,e,1,'不猜测长度，防止后续错位',null,'Nouveau bios/init.c');break;}const val=op===0x71?'结束脚本':op===0x74?`等待 ${u16(e+1)} µs`:op===0x75||op===0x76?`检查${op===0x76?' I/O ':''}条件 #${b[e+1]}`:`寄存器 ${hex(u32(e+1),8)} ← ${hex(u32(e+5),8)}`;emit(`脚本 #${i} · 指令 ${j}`,val,e,sz,'静态声明，不执行、不代表实际硬件写入',null,'Nouveau bios/init.c');if(op===0x71)break;e+=sz;}}});ptrs(['宏索引表','宏定义表','条件判断表','I/O 条件表','I/O 标志条件表','初始化函数表','私有启动脚本','数据数组表','PCIe 设置脚本','Devinit 表区'],2,2);field(22,2,'Devinit 表区长度（字节）');ptr(24,2,'启动脚本区');field(26,2,'启动脚本区长度（字节）');ptr(28,2,'NVLink 配置');ptr(30,2,'非 GC6 启动脚本区');field(32,2,'非 GC6 脚本区长度（字节）');}
@@ -172,7 +173,7 @@ function decodeToken(ctx,id,v,o,len){
    emitG(G,L+'入口地址 (falcon)',hex(ia,8),a+8,4,note,src);emitG(G,L+'参数地址 (falcon)',hex(aa,8),a+0xc,4,note,src);emitG(G,L+'引导加载地址 (falcon)',hex(bp+b0,8),a+0x10,4,'= 偏移 0x10 与 0x18 之和',src);
    if(bs>=0&&ok(a+0x30,bs+cs)&&ok(a+0x30+dof,ds)){const bf=a+0x30,cf=bf+bs,df=a+0x30+dof;emitG(G,L+'引导段 (文件内)',`${bs} 字节`,bf,Math.max(1,Math.min(bs,32)),'位于描述符 +0x30',src,ok(bf)?bf:null);emitG(G,L+'代码段 (文件内)',`${cs} 字节`,cf,Math.max(1,Math.min(cs,32)),'紧随引导段',src,ok(cf)?cf:null);emitG(G,L+'数据段 (文件内)',`${ds} 字节 → falcon 地址 ${hex(da,8)}`,df,Math.max(1,Math.min(ds,32)),'偏移来自描述符 +0x24',src,ok(df)?df:null)}else emitG(G,L+'段大小',`引导 ${bs} / 代码 ${cs} / 数据 ${ds}`,a+0x18,0x18,'数值不合理，布局可能不同，保留原值',src)}}
   if(id==='P'&&v===2){
-   const dec={0:perfTable,4:t=>extra.nested(t,'rammap'),8:t=>extra.nested(t,'timing'),12:voltTable,16:thermTable,32:vmapTable,40:extra.icc,44:powerTable,48:boostTable,52:cstepTable,56:vpstate,88:fanTable};
+   const dec={0:perfTable,4:t=>{if(!decodeMemoryClock(ctx,t,limit(t)))extra.nested(t,'rammap');},8:t=>extra.nested(t,'timing'),12:voltTable,16:thermTable,32:vmapTable,40:extra.icc,44:powerTable,48:boostTable,52:cstepTable,56:vpstate,88:fanTable};
    const legacy={12:'电压表',32:'电压映射表',44:'功耗预算',48:'Boost 表',52:'时钟步进表',88:'风扇表'};
    // Bound each new decoder by the next distinct directory pointer; preserve original pointers.
    const targets=[];for(let x=0;x+4<=len&&x<perfNames.length*4;x+=4){const a=u32(o+x);const t=resolve(a);if(a&&inside(t))targets.push(t);}

@@ -40,3 +40,7 @@
 ## 4.0.9 私有字段：VFE、功耗管理
 
 参考 NVIDIA nvgpu [bios.h](https://github.com/OE4T/linux-nvgpu/blob/patches-rel-36/drivers/gpu/nvgpu/include/nvgpu/bios.h)、[vfe_var.c](https://github.com/OE4T/linux-nvgpu/blob/patches-rel-36/drivers/gpu/nvgpu/common/pmu/perf/vfe_var.c)、[vfe_equ.c](https://github.com/OE4T/linux-nvgpu/blob/patches-rel-36/drivers/gpu/nvgpu/common/pmu/perf/vfe_equ.c)、[pwrdev.c](https://github.com/OE4T/linux-nvgpu/blob/patches-rel-36/drivers/gpu/nvgpu/common/pmu/pmgr/pwrdev.c)、[pwrpolicy.c](https://github.com/OE4T/linux-nvgpu/blob/patches-rel-36/drivers/gpu/nvgpu/common/pmu/pmgr/pwrpolicy.c)，并对照 [VIX structure.py](https://github.com/Panchovix/nvidia-vbios-vix-editor/blob/main/src/nvidia_vbios/rom/structure.py) 浮点表示及 [tables.py](https://github.com/Panchovix/nvidia-vbios-vix-editor/blob/main/src/nvidia_vbios/rom/tables.py) 限制单位。独立实现 0x30 VFE 已知变量/方程类型、IEEE 754 范围和系数、比较与索引，定点类型保留编码，不计算实际运行状态。功耗策略显示 W/A、按目录索引提取 TGP、新增违规记录数组（实际 GP104 13×13 B）。功率传感器 0x20 I2C 类型按 Q8.8 解码采样电阻。三个样本字节级核对 TGP 90/180/217 W，VFE 温度范围 0–105°C。真实 ROM 不上传。未知关系和违规记录仍是原始数据，不推测语义。
+
+## 4.0.10 Pascal 时钟域与显存频率表
+
+三份 GP104 实际 ROM 的 C v2 时钟域表均为 0x10/7/9/9（版本、表头、记录、数量），编程表均为 0x10/8/5 或 13/30，均有 4 个三字节从时钟项、1 个两字节 VFE 项。按 nvgpu bios.h、clk_prog.c 解码主从索引、频率、带符号偏移、PLL/FLL、VFE 引用；时钟 HAL 2 的物理域名称仍待独立确认，不套用其他架构。显存频率 0x11 按 NVIDIA MemoryClockTable 公开规范解码读写设置、Strap 时序索引、对齐、MRS7 与 VrefC；原始记录保留。P-State 0xFF 为跳过项，不再输出其无效时钟。三份样本中华素片存在 Level 13，而另两份此记录为 FF。物理 GDDR5X CL 等周期尚未确认，不把控制字直接命名为时序。真实 ROM 不提交仓库。

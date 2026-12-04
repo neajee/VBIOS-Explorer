@@ -1,4 +1,4 @@
-name: Verified single-file release v4.0.3
+name: Verified single-file release v4.0.3 (language regression fix)
 on:
   push:
     branches: [main]
@@ -82,6 +82,13 @@ jobs:
         env:
           VBIOS_SCREENSHOTS: '1'
         run: npm run test:browser
+      - name: Upload browser diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failure
+          path: qa-failure/
+          if-no-files-found: ignore
       - name: Commit verified screenshots and README links
         id: docs
         env:
@@ -109,6 +116,13 @@ jobs:
           npm test
           npm run build
           npm run test:browser
+      - name: Upload final verification diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: final-browser-failure
+          path: qa-failure/
+          if-no-files-found: ignore
       - name: Publish exact validated commit with one HTML asset
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

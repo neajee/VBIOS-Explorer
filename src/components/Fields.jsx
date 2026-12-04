@@ -32,7 +32,7 @@ export default function Fields({fields,allFields,lang,jump,onToken,section,token
    <input className="search" aria-label={t('search')} placeholder={t('search')} value={query} onChange={e=>{setQuery(e.target.value);reset();}}/>
    <div className="seg" role="group" aria-label={t('all')}>{['decoded','all','valid','unknown'].map(k=><button key={k} className={mode===k?'on':''} aria-pressed={mode===k} onClick={()=>{setMode(k);reset();}}>{t(k)}</button>)}</div>
   </div>
-  <div className="scroll"><table className="field-table"><colgroup>{['31%','30%','96px',''].map((w,i)=><col key={i} style={w?{width:w}:undefined}/>)}</colgroup><thead><tr>{['field','value','offset','note'].map(k=><th key={k}>{t(k)}</th>)}</tr></thead>
+  <div className="scroll"><table className="field-table"><colgroup>{['31%','30%','96px',''].map((w,i)=><col key={i} style={w?{width:w}:undefined}/>)}</colgroup><thead><tr>{['field','value','offset','note'].map(k=><th key={k} scope="col" data-column={k}>{t(k)}</th>)}</tr></thead>
    <tbody>{list.slice(p*LIMIT,(p+1)*LIMIT).map((f,i)=>{
     const k=rowIds.get(f),m=matchToken(f),tk=m&&(section!=='BIT 数据表'||token)?m[1]+' v'+m[2]:'',show=tk&&tk!==last;last=tk;
     const s=stats.get(tk),n=s?s.ok+s.bad+s.nul:0;

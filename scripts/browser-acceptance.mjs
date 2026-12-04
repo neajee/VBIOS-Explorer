@@ -1,6 +1,6 @@
 // Exercise the actual single-file production artifact in a disconnected Chromium context.
 import assert from 'node:assert/strict';
-import {mkdir,readFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
@@ -23,11 +23,37 @@ const openCount=(n,label)=>check('tr.detail',n,label);
 const rows=()=>page.locator('tr.frow');
 const nav=name=>page.locator('.nav').filter({hasText:name});
 const theme=()=>page.locator('[data-action=theme]');
+const language=()=>page.locator('button[data-action=language]');
+const headers=()=>page.locator('table.field-table thead th');
+async function switchLanguage(expected,caption){
+ const before=await language().getAttribute('data-language');
+ assert.notEqual(before,expected,'Language must actually change');
+ // Verify the button state, document state and rendered header independently.
+ await language().click();
+ await page.waitForFunction(({expected,caption})=>{
+  const root=document.querySelector('.app'),button=document.querySelector('button[data-action=language]'),header=document.querySelector('table.field-table th[data-column=note]');
+  return root?.dataset.language===expected&&button?.dataset.language===expected&&document.documentElement.lang===(expected==='zh'?'zh-CN':'en')&&header?.textContent.trim()===caption;
+ },{expected,caption},{timeout:5000});
+ const header=page.getByRole('columnheader',{name:caption,exact:true});
+ assert.equal(await header.count(),1,'Expected an accessible translated column header');
+ assert.ok(await header.isVisible(),'Translated header must be visible');
+ console.log('PASS: language',before,'->',expected,JSON.stringify(await headers().allTextContents()));
+}
+async function switchEmptyLanguage(){
+ for(const expected of ['en','zh']){
+  await language().click();
+  await page.waitForFunction(expected=>document.querySelector('.app')?.dataset.language===expected&&document.documentElement.lang===(expected==='zh'?'zh-CN':'en'),expected,{timeout:5000});
+  assert.equal(await language().getAttribute('data-language'),expected);
+ }
+ console.log('PASS: language toggle before ROM import');
+}
 const load=async (slot,variant)=>page.locator('input[type=file]').nth(slot).setInputFiles({name:'test-fixture-'+(slot?'b':'a')+'.rom',mimeType:'application/octet-stream',buffer:Buffer.from(createTestROM(variant))});
 try{
  await page.goto(pathToFileURL(html).href);
  assert.equal(new URL(page.url()).protocol,'file:');
  await page.locator('.empty').waitFor();
+ assert.equal(await language().getAttribute('data-language'),'zh');
+ await switchEmptyLanguage();
  assert.equal(await page.locator('header .sub, aside .sidefoot, main .tag').count(),0);
  assert.equal(await page.locator('header .brand strong').textContent(),'VBIOS Explorer');
  console.log('PASS: no redundant branding or privacy labels');
@@ -63,13 +89,14 @@ try{
  await openCount(1,'theme switch preserves expansion');
  assert.equal(await page.locator('.nav.active').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
  assert.equal(await page.locator('.nav:not(.active)').first().evaluate(el=>getComputedStyle(el).color),'rgb(245, 245, 245)');
- await page.locator('[data-action=language]').click();
- await page.getByRole('columnheader',{name:'Description',exact:true}).waitFor();
+ await switchLanguage('en','Description');
  await openCount(1,'English switch preserves expansion');
- await page.locator('[data-action=language]').click();
- await page.getByRole('columnheader',{name:'说明',exact:true}).waitFor();
+ await switchLanguage('zh','说明');
  await openCount(1,'Chinese switch preserves expansion');
  assert.equal(await page.locator('tr.frow.open td').first().textContent(),selectedKey);
+ await switchLanguage('en','Description');
+ await openCount(1,'repeat language switch keeps expansion');
+ await switchLanguage('zh','说明');
  await page.locator('input.search').fill('显存配置');
  await openCount(0,'search intentionally collapses details as in v3');
  await page.locator('input.search').fill('');
@@ -124,6 +151,21 @@ try{
  assert.deepEqual(errors,[]);
  assert.deepEqual(requests,[]);
  console.log('PASS: file://, offline ROM import, worker, comparison and JSON export; zero HTTP(S) requests and page errors');
+}catch(error){
+ // Preserve diagnostic output instead of hiding browser failures behind locator timeouts.
+ const details=await page.evaluate(()=>({
+  documentLanguage:document.documentElement.lang,
+  appLanguage:document.querySelector('.app')?.dataset.language,
+  buttonLanguage:document.querySelector('[data-action=language]')?.dataset.language,
+  headers:[...document.querySelectorAll('thead th')].map(el=>({text:el.textContent,scope:el.scope,column:el.dataset.column})),
+  openRows:document.querySelectorAll('tr.frow.open').length,
+  body:document.body.innerText.slice(0,3000)
+ })).catch(e=>({evaluationError:String(e)}));
+ console.error('BROWSER FAILURE',JSON.stringify({details,errors,requests,error:String(error)},null,2));
+ await mkdir('qa-failure',{recursive:true});
+ await writeFile('qa-failure/state.json',JSON.stringify({details,errors,requests,error:String(error)},null,2));
+ await page.screenshot({path:'qa-failure/screenshot.png'}).catch(()=>{});
+ throw error;
 }finally{
  await context.close();
  await browser.close();

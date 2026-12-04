@@ -49,7 +49,7 @@ export default function App(){
   return [['PCI ID',value('PCI ID')||t('notRecognized'),true],['VBIOS '+(lang==='zh'?'版本':'version'),value('VBIOS 版本')||t('notRecognized'),true],[t('product'),str('板卡产品名称'),false],[t('vendor'),str('板卡厂商名称'),false],[t('romSize'),kib(a.bytes.length),false],[t('romCount'),value('镜像数量')??'—',false],[t('bitTable'),value('BIT 版本')?'v'+value('BIT 版本')+' · '+t('checksum'):t('notRecognized'),false]];
  },[a,lang]);
  const sub=!a?t('intro'):page==='十六进制'?t('hexIntro'):page==='BIOS 对比'?t('compareIntro'):a.name;
- return <div className="app" onDragEnter={e=>{if(Array.from(e.dataTransfer.types).includes('Files')){e.preventDefault();dragDepth.current++;setDragging(true);}}} onDragOver={e=>e.preventDefault()} onDragLeave={()=>{dragDepth.current=Math.max(0,dragDepth.current-1);if(!dragDepth.current)setDragging(false);}} onDrop={onFiles}>
+ return <div className="app" data-language={lang} onDragEnter={e=>{if(Array.from(e.dataTransfer.types).includes('Files')){e.preventDefault();dragDepth.current++;setDragging(true);}}} onDragOver={e=>e.preventDefault()} onDragLeave={()=>{dragDepth.current=Math.max(0,dragDepth.current-1);if(!dragDepth.current)setDragging(false);}} onDrop={onFiles}>
   <header>
    <div className="brand"><div className="logo">V</div><strong>VBIOS Explorer</strong></div>
    {a&&<button className="primary import-action" title="Ctrl+O" onClick={()=>refA.current?.click()}>{t('open')}</button>}

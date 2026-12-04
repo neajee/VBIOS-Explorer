@@ -13,7 +13,7 @@ export default function Toolbar({lang,setLang,theme,setTheme,canExport,onExport}
  const t=k=>tr(lang,k),langLabel=lang==='zh'?'切换到 English':'Switch to 简体中文',themeLabel=t(theme==='dark'?'light':'dark');
  return <div className="compact-tools" role="group" aria-label={t('toolbar')}>
   {canExport&&<button type="button" className="icon-action" data-action="export" title={t('export')} aria-label={t('export')} onClick={onExport}><Glyph name="download"/></button>}
-  <button type="button" className="icon-action ghost" data-action="theme" title={themeLabel} aria-label={themeLabel} onClick={()=>setTheme(theme==='dark'?'light':'dark')}><Glyph name={theme==='dark'?'sun':'moon'}/></button>
-  <button type="button" className="icon-action" data-action="language" title={langLabel} aria-label={langLabel} onClick={()=>setLang(lang==='zh'?'en':'zh')}><Glyph name="globe"/></button>
+  <button type="button" className="icon-action ghost" data-action="theme" title={themeLabel} aria-label={themeLabel} onClick={()=>setTheme(current=>current==='dark'?'light':'dark')}><Glyph name={theme==='dark'?'sun':'moon'}/></button>
+  <button type="button" className="icon-action" data-action="language" title={langLabel} aria-label={langLabel} data-language={lang} onClick={()=>setLang(current=>current==='zh'?'en':'zh')}><Glyph name="globe"/></button>
  </div>;
 }

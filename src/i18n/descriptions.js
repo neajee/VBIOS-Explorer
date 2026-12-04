@@ -124,7 +124,6 @@ const phrases={
   "个步进": " steps",
   "档位记录": "State record",
   "功耗上限条目": "Power limit entry",
-  "无": "none",
   "实际长度": "Actual length",
   "字节": "bytes",
   "类型": "Type",

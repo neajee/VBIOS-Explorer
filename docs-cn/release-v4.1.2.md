@@ -13,3 +13,5 @@
 English: three-ROM automatic overview, compact four-metric summary, global top-bar imports and ROM selection, A/B or A/C detailed comparisons, and offline JSON export. The old v4.1.0 release is unchanged.
 
 本次同版本刷新仅修正顶部导航布局，移除并排导入按钮；此前 v4.1.2 源码提交：`65aa7726a948a65524bf278d61de9096379d326d293819e7bf55950218c463a5`。
+
+再次刷新：全部 P-State 档位合并为一个可视化图，按 P 档分组、A/B/C 固定颜色；不同或未确认布局分层展示，缺失时钟域留空，不在档位之间连线。版本号及下载地址不变。

@@ -4,7 +4,7 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
-import {createTestROM} from '../tests/fixtures/rom.js';
+import {createTestROM,createPstateROM} from '../tests/fixtures/rom.js';
 
 const html=resolve(process.env.VBIOS_HTML||'dist/index.html');
 const screenshots=process.env.VBIOS_SCREENSHOTS==='1';
@@ -201,6 +201,21 @@ try{
  assert.equal(download.suggestedFilename(),'vbios-report.json');
  const report=JSON.parse(await readFile(await download.path(),'utf8'));
  assert.ok(report.A.fields.length>0&&report.B.fields.length>0&&report.C.fields.length>0);
+ // Use synthetic GP104 geometry to exercise the actual combined chart, not just model tests.
+ for(const slot of [0,1,2]){
+  await page.locator('input[type=file]').nth(slot).setInputFiles({name:'pstate-'+slot+'.rom',mimeType:'application/octet-stream',buffer:Buffer.from(createPstateROM(slot))});
+  await page.locator('.multi-file-legend').getByText('pstate-'+slot+'.rom',{exact:false}).waitFor({timeout:15000});
+ }
+ const chart=page.locator('.pstate-figure');
+ await chart.waitFor({timeout:15000});
+ assert.equal(await chart.count(),1);
+ assert.equal(await chart.locator('svg').count(),1);
+ assert.equal(await chart.getAttribute('data-state-count'),'3');
+ for(const p of ['P0','P5','P8'])assert.ok(await chart.locator('[data-pstate="'+p+'"]').count()>0);
+ for(const s of ['A','B','C'])assert.ok(await chart.locator('[data-rom-series="'+s+'"]').count()>0);
+ await passive();
+ if(screenshots)await page.screenshot({path:'docs/screenshots/pstate.png',animations:'disabled'});
+ console.log('PASS: all P-State groups in one passive SVG with A/B/C series');
  assert.deepEqual(errors,[]);
  assert.deepEqual(requests,[]);
  console.log('PASS: file://, offline ROM import, worker, comparison and JSON export; zero HTTP(S) requests and page errors');

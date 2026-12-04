@@ -1,5 +1,5 @@
 import {useMemo} from 'react';
-import {overviewEntries,sameClockLayout,differenceMetrics,SLOT_COLORS} from '../core/multi-overview.js';
+import {overviewEntries,pstateChart,differenceMetrics,SLOT_COLORS} from '../core/multi-overview.js';
 const COLORS=['#5277db','#159d94','#d89b43','#a484d7','#8594a7','#d06e74','#4b9ccd','#839b54'];
 const num=n=>Number.isFinite(n)?Number(n.toPrecision(6)).toLocaleString('en-US'):'—';
 const kib=n=>num(n/1024)+' KiB';
@@ -19,15 +19,42 @@ function Legend({entries}){return <div className="overview-legend">{entries.map(
 function GroupBars({rows,entries,unit=''}){const max=Math.max(1,...rows.flatMap(r=>entries.map(e=>r.values[e.slot])).filter(Number.isFinite));
  return <div className="multi-bars">{rows.map(r=><div key={r.name} className="multi-bar-group"><span className="multi-bar-title">{r.name}</span><div className="multi-bar-series">{entries.map(e=>{const v=r.values[e.slot];return <div className="multi-bar-line" key={e.slot}><span>{e.slot}</span><div className="overview-track">{Number.isFinite(v)&&v>=0&&<div style={{width:v/max*100+'%',background:SLOT_COLORS[e.slot]}}/>}</div><strong>{num(v)}{Number.isFinite(v)&&unit?' '+unit:''}</strong></div>})}</div></div>)}</div>;
 }
+// One SVG, with independent P-State blocks. Each block has domain positions 0–7.
+// Incompatible layouts occupy separate lanes within this same figure.
+function PstatePlot({chart,entries,lang}){
+ const zh=lang==='zh',L=(a,b)=>zh?a:b,{groups,lanes,max,common}=chart;
+ if(!groups.length)return null;
+ const left=66,step=Math.max(112,Math.min(220,1000/groups.length)),width=left+step*groups.length+18,laneHeight=210,height=lanes.length*laneHeight+46;
+ const top=28,plotHeight=142,y=(value,lane)=>lane*laneHeight+top+plotHeight-value/max*plotHeight;
+ const x=(i,d)=>left+i*step+12+d*(step-24)/7;
+ const label=g=>(g.code<=15?'P'+(15-g.code):'0x'+g.code.toString(16).toUpperCase())+(g.occurrence>1?' ('+g.occurrence+')':'');
+ return <div className="pstate-figure" data-state-count={groups.length}>
+  <div className="pstate-scroll"><svg className="pstate-svg" viewBox={'0 0 '+width+' '+height} style={{minWidth:width+'px'}} role="img" aria-label={L('全部性能档位频率编码对照','All P-State clock encodings')}>
+   {lanes.map((lane,li)=><g key={lane.slots.join('')} data-rom-lane={lane.slots.join('')}>
+    <text x="12" y={li*laneHeight+15}>{common?'MHz':lane.slots[0]+' · MHz'}</text>
+    {[0,1,2,3,4].map(t=><g key={t}><line x1={left} x2={width-18} y1={y(max*t/4,li)} y2={y(max*t/4,li)} stroke="currentColor" opacity=".12"/><text x={left-7} y={y(max*t/4,li)+4} textAnchor="end">{num(max*t/4)}</text></g>)}
+    {groups.map((g,i)=><g key={g.key} data-pstate={label(g)}>
+     {i>0&&<line x1={left+i*step} x2={left+i*step} y1={li*laneHeight+top} y2={li*laneHeight+top+plotHeight+22} stroke="currentColor" opacity=".17" strokeDasharray="3 4"/>}
+     {g.series.filter(s=>lane.slots.includes(s.slot)).map(s=><g key={s.slot} data-rom-series={s.slot} stroke={SLOT_COLORS[s.slot]}>
+      {s.points.slice(1).map((p,j)=>p.domain===s.points[j].domain+1?<line key={p.domain} x1={x(i,s.points[j].domain)} y1={y(s.points[j].value,li)} x2={x(i,p.domain)} y2={y(p.value,li)} strokeWidth="1.8"/>:null)}
+      {s.points.map(p=><circle key={p.domain} cx={x(i,p.domain)} cy={y(p.value,li)} r="2.4" fill={SLOT_COLORS[s.slot]} stroke="none"/>)}
+     </g>)}
+     {[0,1,2,3,4,5,6,7].map(d=><text key={d} x={x(i,d)} y={li*laneHeight+top+plotHeight+14} textAnchor="middle" className="domain-tick">{d}</text>)}
+     <text x={left+i*step+step/2} y={li*laneHeight+top+plotHeight+33} textAnchor="middle" fontWeight="600">{label(g)}</text>
+    </g>)}
+   </g>)}
+   <text x={width/2} y={height-10} textAnchor="middle">{L('性能档位 / 时钟域编号','P-State / clock domain index')}</text>
+  </svg></div><Legend entries={entries.filter(e=>e.m?.states?.length)}/>
+ </div>;
+}
 export default function OverviewDashboard({roms,lang}){
  const zh=lang==='zh',L=(a,b)=>zh?a:b;
  const entries=useMemo(()=>overviewEntries(roms),[roms]);
  const differences=useMemo(()=>differenceMetrics(entries),[entries]);
- const multi=entries.length>1,same=sameClockLayout(entries),maxSize=Math.max(1,...entries.map(e=>e.rom.bytes.length));
- const states=[...new Set(entries.flatMap(e=>e.m?.states.map(s=>s.code)??[]))].sort((a,b)=>b-a).slice(0,16);
+ const multi=entries.length>1,maxSize=Math.max(1,...entries.map(e=>e.rom.bytes.length));
+ const pstate=useMemo(()=>pstateChart(entries),[entries]);
  const fanIds=[...new Set(entries.flatMap(e=>e.m?.fan.map(f=>f.id)??[]))].slice(0,4);
  const power=['min','rated','max'].map((k,i)=>({name:[L('最低','Minimum'),L('额定','Rated'),L('最高','Maximum')][i],values:Object.fromEntries(entries.map(e=>[e.slot,e.tgp?.[k]]))}));
- const series=(e,s)=>({name:e.slot,color:SLOT_COLORS[e.slot],points:s.clocks.slice(0,8).map(c=>({x:c.domain,y:c.nominal}))});
  return <div className="overview-dashboard" data-rom-count={entries.length} aria-label={L('固件可视化','Firmware visualization')}>
  {multi&&<div className="overview-wide multi-file-legend">{entries.map(e=><span key={e.slot} data-rom-slot={e.slot}><i style={{background:SLOT_COLORS[e.slot]}}/><b>ROM {e.slot}</b> · {e.rom.name}{e.slot==='A'?' · '+L('基准','Baseline'):''}</span>)}</div>}
  <p className="overview-notice overview-wide">{L('固件声明值与候选解码 · 非实时硬件监测','Firmware declarations and candidate decoding · Not live telemetry')}</p>
@@ -35,8 +62,7 @@ export default function OverviewDashboard({roms,lang}){
  <Panel title={L('ROM 镜像布局','ROM image layout')} sub={L('共用文件字节比例尺','Shared file-byte scale')} wide>
  {entries.map(e=><div key={e.slot} className="multi-image">{multi&&<strong style={{color:SLOT_COLORS[e.slot]}}>ROM {e.slot} · {kib(e.rom.bytes.length)}</strong>}<div className="overview-image-strip" role="img" aria-label={'ROM '+e.slot+' image layout'}>{e.segments.map(s=><div key={s.base} style={{flexBasis:s.length/maxSize*100+'%',background:IMAGE_COLORS[s.type]??'var(--line)'}}/>)}</div><div className="overview-image-legend">{e.segments.map(s=><span key={s.base}><i style={{background:IMAGE_COLORS[s.type]??'var(--line)'}}/>{imageName(s.type,zh)} · {hex(s.base)} · {kib(s.length)}</span>)}</div></div>)}</Panel>
  {power.some(row=>Object.values(row.values).some(Number.isFinite))&&<Panel title={L('TGP 功耗限制','TGP power limits')} sub={L('唯一识别的 W 单位策略；非实测功耗','Uniquely identified watt policies, not measured power')}><Legend entries={entries}/><GroupBars rows={power} entries={entries} unit="W"/></Panel>}
- {states.map(code=><Panel key={code} title={L('性能档位频率编码','P-State clock encoding')+' · P'+(15-code)} sub={same?L('域 0–7：候选 MHz，不是实测频率','Domains 0–7: candidate MHz, not measured'):L('不同布局分别绘制，不强制叠加','Different layouts shown separately')}>
- {same?<Plot unit="MHz" xUnit="Domain" zero series={entries.flatMap(e=>{const s=e.m?.states.find(s=>s.code===code);return s?[series(e,s)]:[];})}/>:entries.flatMap(e=>{const s=e.m?.states.find(s=>s.code===code);return s?[<Plot key={e.slot} unit="MHz" xUnit="Domain" zero series={[series(e,s)]}/>]:[];})}</Panel>)}
+ {pstate.groups.length>0&&<Panel wide title={L('性能档位频率编码','P-State clock encodings')} sub={pstate.common?L('全部 P 档合并；域 0–7 为候选 MHz，档位间不连线','All P-States · candidate MHz, domains 0–7; no lines between states'):L('全部 P 档合并；不同或未确认布局按 ROM 分层，不强制叠加','All P-States · different or unknown layouts in separate lanes')}><PstatePlot chart={pstate} entries={entries} lang={lang}/></Panel>}
  {fanIds.flatMap(id=>['rpm','duty'].map(key=><Panel key={id+key} title={(key==='rpm'?L('风扇温度 / 转速','Fan temperature / RPM'):L('风扇温度 / 占空比','Fan temperature / duty'))+' #'+id} sub={L('固件控制点，同编号风扇仅作结构对照','Firmware control points; same fan ID is a structural comparison')}><Plot series={entries.flatMap(e=>{const f=e.m?.fan.find(f=>f.id===id);return f?[{name:e.slot,color:SLOT_COLORS[e.slot],points:f.points.map(p=>({x:p.x,y:p[key]}))}]:[];})} xUnit="°C" unit={key==='rpm'?'RPM':'%'} zero/></Panel>))}
  {entries.some(e=>e.m?.memory.length)&&<Panel wide title={L('显存频段与时序关联','Memory ranges and timing references')} sub={L('各 ROM 独立频段；已映射索引不代表时序已验证','Per-ROM ranges; mapped references do not verify physical timings')}>
  {entries.filter(e=>e.m?.memory.length).map(e=><div key={e.slot} className="multi-image"><b style={{color:SLOT_COLORS[e.slot]}}>ROM {e.slot}</b><div className="overview-bars">{e.m.memory.slice(0,32).map(r=><div className="overview-band" key={r.id}><span>{r.lo}–{r.hi} MHz</span><div className="overview-track overview-stacked">{r.refs.map(x=><div key={x.group} style={{flex:1,background:x.index===255?'var(--line)':x.offset==null?COLORS[5]:COLORS[1]}}/>)}</div><strong>{r.refs.filter(x=>x.offset!=null).length}/{r.refs.length}</strong></div>)}</div></div>)}

@@ -1,4 +1,4 @@
-name: Verified v4.1.2 centered ROM dropdown refresh
+name: Verified v4.1.2 unified P-State chart refresh
 on:
   push:
     branches: [main]
@@ -17,8 +17,8 @@ jobs:
     timeout-minutes: 25
     env:
       TAG: v4.1.2
-      EXPECTED_OLD_TAG: 65aa7726a948a65524bf278d61de9096379d326d293819e7bf55950218c463a5
-      EXPECTED_OLD_HTML_SHA256: 8bcdd4ee7371f513509939ec64bb9bbc6b1e92c1e02d746d93fc409c9ec52f7b
+      EXPECTED_OLD_TAG: b135466bf989df0ee1c92208fa34abcda29705ea9c609e0d1c87039e55337964
+      EXPECTED_OLD_HTML_SHA256: 1c3aae550951a6245303b90029d19996128b3aaf2dcf5ab48223fceafc5931ca
     steps:
       # checkout@v4 initializes SHA-1 by default. Match the event object format.
       # Fetch the exact event commit, including the PR merge commit when applicable.
@@ -108,7 +108,7 @@ jobs:
           remote="$(git ls-remote origin refs/heads/main | cut -f1)"
           test "$remote" = "$GITHUB_SHA"
           test -s docs/screenshots/overview.png
-          git add README.md docs-cn/README.md docs/screenshots/light.png docs/screenshots/dark.png docs/screenshots/overview.png
+          git add README.md docs-cn/README.md docs/screenshots/light.png docs/screenshots/dark.png docs/screenshots/overview.png docs/screenshots/pstate.png
           if ! git diff --cached --quiet; then
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'docs: add verified light and graphite theme screenshots'
             gh auth setup-git

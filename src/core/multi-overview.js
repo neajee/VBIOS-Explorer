@@ -23,3 +23,25 @@ export function overviewSummary(rom){
  const fields=rom.report.fields??[],exact=k=>fields.find(f=>f.key===k)?.value,suffix=k=>fields.find(f=>f.key.endsWith(' · '+k))?.value;
  return [exact('VBIOS 版本'),suffix('板卡产品名称'),suffix('板卡厂商名称'),(rom.bytes.length/1024).toFixed(1)+' KiB'];
 }
+
+// Preserve duplicate state codes as independent occurrences. Only finite, bounded
+// domain 0–7 values are plotted; missing points are gaps, never synthetic zeros.
+export function pstateChart(entries){
+ const eligible=entries.filter(e=>e.m?.states?.length);
+ const rows=new Map();
+ for(const e of eligible){
+  const occurrences=new Map();
+  for(const s of e.m.states){
+   if(!Number.isInteger(s.code)||s.code<0||s.code>=255)continue;
+   const occurrence=(occurrences.get(s.code)??0)+1;occurrences.set(s.code,occurrence);
+   const key=s.code+':'+occurrence;
+   if(!rows.has(key))rows.set(key,{key,code:s.code,occurrence,series:[]});
+   const domains=new Map();
+   for(const c of s.clocks??[]){if(Number.isInteger(c.domain)&&c.domain>=0&&c.domain<8&&Number.isFinite(c.nominal)&&c.nominal>=0&&c.nominal<=16383&&!domains.has(c.domain))domains.set(c.domain,c.nominal);}
+   if(domains.size)rows.get(key).series.push({slot:e.slot,points:[...domains].sort((a,b)=>a[0]-b[0]).map(([domain,value])=>({domain,value}))});
+  }
+ }
+ const groups=[...rows.values()].filter(g=>g.series.length).sort((a,b)=>b.code-a.code||a.occurrence-b.occurrence);
+ const common=sameClockLayout(eligible),lanes=common?[{slots:eligible.map(e=>e.slot)}]:eligible.map(e=>({slots:[e.slot]}));
+ return {groups,lanes,common,max:Math.max(1,...groups.flatMap(g=>g.series.flatMap(s=>s.points.map(p=>p.value))))};
+}

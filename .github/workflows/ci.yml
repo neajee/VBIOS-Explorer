@@ -10,43 +10,46 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      # On main, resolve the named branch through Git instead of relying on
-      # a possibly inconsistent event object ID. PRs retain exact-commit checkout.
-      - name: Checkout branch tip
-        if: github.event_name != 'pull_request'
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Checkout pull request revision
-        if: github.event_name == 'pull_request'
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Verify and report checked-out source
+      # checkout@v4 initializes SHA-1 by default. Match the event object format.
+      # Fetch the exact event commit, including the PR merge commit when applicable.
+      - name: Checkout exact revision (SHA-1 or SHA-256)
         id: revision
         shell: bash
         env:
           EVENT_SHA: ${{ github.sha }}
-          EVENT_NAME: ${{ github.event_name }}
+          EVENT_REF: ${{ github.ref }}
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          actual="$(git rev-parse HEAD)"
-          echo "Event SHA: $EVENT_SHA"
-          echo "Actual Git SHA: $actual"
-          echo "sha=$actual" >> "$GITHUB_OUTPUT"
-          if [[ "$EVENT_NAME" == "pull_request" && "$actual" != "$EVENT_SHA" ]]; then
-            echo "::error::Pull request checkout revision mismatch"
+          if [[ "$EVENT_SHA" =~ ^[0-9a-f]{64}$ ]]; then
+            format=sha256
+          elif [[ "$EVENT_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            format=sha1
+          else
+            echo "::error::Unsupported Git object ID"
             exit 1
           fi
-          if [[ "$actual" != "$EVENT_SHA" ]]; then
-            echo "::warning::Building branch tip, not the exact triggering commit."
+          git --version
+          git init --object-format="$format" .
+          git remote add origin "$SERVER_URL/$REPOSITORY.git"
+          echo "Object format: $(git rev-parse --show-object-format)"
+          # Public repository: no stored token or checkout credentials required.
+          if ! git -c protocol.version=2 fetch --no-tags --depth=1 origin "$EVENT_SHA"; then
+            echo "::warning::Direct SHA fetch failed; trying event ref"
+            git -c protocol.version=2 fetch --no-tags --depth=1 origin "$EVENT_REF"
           fi
+          actual="$(git rev-parse FETCH_HEAD)"
+          if [[ "$actual" != "$EVENT_SHA" ]]; then
+            echo "::error::Expected $EVENT_SHA but fetched $actual; refusing to build a different commit"
+            exit 1
+          fi
+          git checkout --detach "$actual"
+          test "$(git rev-parse HEAD)" = "$EVENT_SHA"
           test -f package.json
           test -f src/App.jsx
           test -f build.toml
+          echo "sha=$actual" >> "$GITHUB_OUTPUT"
           git log -1 --oneline
       - uses: actions/setup-node@v4
         with:

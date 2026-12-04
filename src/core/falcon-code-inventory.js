@@ -35,7 +35,8 @@ export function integrateFalconCode(report,b){
   // The checked GP104 PRE_OS/DEVINIT prefix has the FUC5 mov/clear/lcall/exit signature.
   // No decoding of secure areas, encrypted payloads, or unverified architecture revisions.
   if(isGP104&&version===1&&['PRE_OS','DEVINIT'].includes(app)&&ns>=15&&b[payload]===0x40&&b[payload+3]===0xf0&&b[payload+6]===0xfe&&b[payload+9]===0x7e){
-   const decoded=decodeFalconPreview(b,payload,ns);info.preview={isa:'FUC5 candidate',...decoded,instructions:decoded.instructions.length};
+   const hasCryptoPrefix=ns>=30&&b[payload+27]===0xf4&&b[payload+28]===0x3c;
+   const decoded=decodeFalconPreview(b,payload,ns,128,{crypto:hasCryptoPrefix});info.preview={isa:hasCryptoPrefix?'FUC5 + crypt candidate':'FUC5 candidate',...decoded,instructions:decoded.instructions.length};
    const group=prefix.replace('Falcon #','Falcon 指令预览 #');
    put(group+'指令预览状态',decoded.instructions.length+' 条 / '+decoded.consumed+' B（候选）',payload,Math.min(ns,decoded.consumed),'仅静态助记符及部分操作数；'+decoded.status,null,'candidate');
    for(const ins of decoded.instructions){const value=ins.mnemonic+(ins.operands?' '+ins.operands:'');put(group+'指令 '+hx(ins.offset-payload),value+'（候选）',ins.offset,ins.size,ins.partial?'部分操作数待确认':'ISA 版本候选；非反编译',null,'candidate');}

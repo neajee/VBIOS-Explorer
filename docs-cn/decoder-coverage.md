@@ -48,3 +48,5 @@
 ## Falcon 指令预览与横排记录
 
 依据 [envytools falcon.c](https://github.com/envytools/envytools/blob/master/envydis/falcon.c)（MIT，保留版权许可，源 blob e0115b7ab9439f8ef894166e64860254c68f38f1）的有序 opcode mask 构建候选 FUC5 静态助记符及部分操作数解码器。只对已验证边界的 GP104 PRE_OS/DEVINIT 非安全段和匹配入口特征进行预览，最多 128 条，未知指令停止；不反编译为 C、不执行、不解密、不验证签名。v3 段范围按 Nova-core 定义核查，未知 v6 仅展示头声明长度。横排记录使用稳定稀疏矩阵、32 列/80 行分页，表头和单条记录仍可从选择器访问。
+
+GP104 明文预览补充可选 crypt 指令助记符（仅在样本入口特征匹配时启用），分支谓词和位移显示，以及零填充尾部停止；不执行 crypt 指令，不涉及密钥提取或解密。ISA 仍为候选。

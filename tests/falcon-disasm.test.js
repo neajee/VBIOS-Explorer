@@ -15,3 +15,10 @@ test('unknown version only exposes bounded descriptor, no fabricated code',()=>{
  const report={images:[{type:224,base:0,length:b.length}],fields:[{key:'p v2 · Falcon #0 · 逻辑描述符偏移',target:32}]};
  const r=integrateFalconCode(report,b);assert.equal(r.falconCodeAudit[0].status,'unknown-descriptor');assert.equal(r.falconCodeAudit[0].descriptorSize,80);assert.equal(r.fields.length,3);
 });
+
+test('optional crypto mnemonic feature and padding stop are explicit',()=>{
+ const b=Uint8Array.from([0xf4,0x3c,2,0xf8,0,0,0,0]);
+ assert.equal(decodeFalconPreview(b,0,b.length).status,'unknown-opcode');
+ const r=decodeFalconPreview(b,0,b.length,128,{crypto:true});
+ assert.equal(r.instructions[0].mnemonic,'cxset');assert.equal(r.instructions[1].mnemonic,'ret');assert.equal(r.status,'zero-tail');assert.equal(r.consumed,5);
+});

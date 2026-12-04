@@ -6,6 +6,18 @@
 
 A lightweight, open-source GPU VBIOS workbench built with **React, JavaScript, and Vite**. Analyze firmware locally in your browser, with no account, backend, or ROM uploads. The production build is a single self-contained HTML file.
 
+## Screenshots
+
+**Light theme**
+
+![Light theme – expandable BIT fields](docs/screenshots/light.png)
+
+**Graphite dark theme**
+
+![Dark theme – expandable BIT fields](docs/screenshots/dark.png)
+
+Screenshots from the built HTML in Chromium using a test-only synthetic fixture. No demonstration ROM is bundled.
+
 ## Features
 
 - NVIDIA PCI option ROM, BIT and DCB inspection, with file offsets and source references.

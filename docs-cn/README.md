@@ -4,6 +4,18 @@
 
 基于 React、JavaScript 与 Vite 的开源 GPU VBIOS 查看工具。ROM 在浏览器本地读取和解析，无需账号、后端或物理显卡。生产构建输出单个 HTML 文件。
 
+## 界面截图
+
+**浅色主题**
+
+![浅色主题与字段展开](../docs/screenshots/light.png)
+
+**黑灰深色主题**
+
+![黑灰深色主题与字段展开](../docs/screenshots/dark.png)
+
+截图来自实际生产 HTML 的 Chromium 测试，导入的是仅供测试的合成夹具，应用不内置演示 ROM。
+
 ## 功能
 
 - PCI Option ROM、UEFI、BIT Token 与 DCB 表解析。

@@ -17,6 +17,16 @@ export function decodeDcbPaths({b,u32,add},dcb,h,c,r){
   }
  }
 }
+// Nova-core firmware.rs FalconUCodeDescV3: the 44-byte fixed prefix is followed
+// by version-specific descriptor data. Check the complete declared extent;
+// do not reinterpret the PKC data offset as a decompressed length.
+export function readFalconV3(b,p,end=b.length){
+ if(!Number.isSafeInteger(p)||!Number.isSafeInteger(end)||p<0||end>b.length||p+44>end)return null;
+ const v=new DataView(b.buffer,b.byteOffset,b.byteLength),w=o=>v.getUint32(p+o,true),header=w(0),size=header>>>16,stored=w(4);
+ if(!(header&1)||((header>>>8)&255)!==3||size<44||!stored||size+stored>end-p)return null;
+ return {size,stored,pkcDataOffset:w(8),interfaceOffset:w(12),imemPhysical:w(16),imemSize:w(20),imemVirtual:w(24),dmemPhysical:w(28),dmemSize:w(32),engineMask:v.getUint16(p+36,true),ucodeId:b[p+38],signatureCount:b[p+39],signatureVersions:v.getUint16(p+40,true),reserved:v.getUint16(p+42,true)};
+}
+
 // Nova uses a logical address space consisting of the first legacy image and
 // the contiguous FWSEC suffix. EFI bytes between them are not counted.
 export function decodeModernFalcon({b,u32,ok,add,warn,resolve,inside},legacy,fwsec,images,o){
@@ -38,7 +48,23 @@ export function decodeModernFalcon({b,u32,ok,add,warn,resolve,inside},legacy,fws
   put(L+'逻辑描述符偏移',hex(u32(e+2),8),e+2,4,'Nova FWSEC 地址映射',p!==null&&within(p,2)?p:null);
   if(p!==null&&within(p,4)&&app!==0){
    const word=u32(p),versioned=Boolean(word&1),ver=versioned?(word>>>8)&255:1,ds=versioned?word>>>16:48;
-   if(app===133&&within(p,2))put(L+'描述符版本',b[p+1],p+1,1,'仅识别版本；未验证签名或载荷');
+   if(versioned&&ver===3){
+    // A descriptor and its stored payload must fit the same physical data image.
+    const owner=images.find(im=>p>=im.base&&p<im.base+im.length&&[0,224].includes(im.type));
+    const d=owner?readFalconV3(b,p,owner.base+owner.length):null;
+    if(!d){put(L+'描述符版本',3,p+1,1,'描述符或载荷长度未通过验证');continue;}
+    put(L+'描述符版本',3,p+1,1,'Nova-core firmware.rs; only metadata');
+    put(L+'Descriptor size',d.size+' B',p,4);
+    put(L+'Stored size',d.stored+' B',p+4,4);
+    for(const [o,k,value] of [[8,'PKC 数据偏移',d.pkcDataOffset],[12,'Interface offset',d.interfaceOffset],[16,'IMEM physical base',d.imemPhysical],[20,'IMEM load size',d.imemSize],[24,'IMEM virtual base',d.imemVirtual],[28,'DMEM physical base',d.dmemPhysical],[32,'DMEM load size',d.dmemSize]]){
+     put(L+k,[20,32].includes(o)?value+' B':hex(value,8),p+o,4,'Nova-core firmware.rs');
+    }
+    put(L+'引擎 ID 掩码',hex(d.engineMask,4),p+36,2);
+    put(L+'微码 ID',d.ucodeId,p+38,1);
+    put(L+'签名数量',d.signatureCount,p+39,1,'描述符声明值；不验证签名');
+    put(L+'签名版本掩码',hex(d.signatureVersions,4),p+40,2,'描述符声明值；不验证签名');
+   }
+   else if(app===133&&within(p,2))put(L+'描述符版本',b[p+1],p+1,1,'仅识别版本；未验证签名或载荷');
    else if((b[e+1]===1&&[1,4].includes(app))||(versioned&&ver===2)){
     const min=ver===1?48:ver===2?60:0;
     if(min&&ds>=min&&within(p,ds)){
@@ -48,6 +74,7 @@ export function decodeModernFalcon({b,u32,ok,add,warn,resolve,inside},legacy,fws
      for(const [i,k] of ['Stored size','Uncompressed size','Virtual entry','Interface offset','IMEM physical base','IMEM load size','IMEM virtual base','IMEM secure base','IMEM secure size','DMEM offset','DMEM physical base','DMEM load size'].entries()){
       const q=p+shift+i*4;put(L+k,[0,1,5,8,11].includes(i)?u32(q)+' B':hex(u32(q),8),q,4,'NVIDIA nvgpu bios.h; descriptor metadata only');
      }
+     if(versioned&&ver===2){put(L+'Alternate IMEM load size',u32(p+52)+' B',p+52,4,'NVIDIA nvgpu bios.h');put(L+'Alternate DMEM load size',u32(p+56)+' B',p+56,4,'NVIDIA nvgpu bios.h');}
     }
    }
   }

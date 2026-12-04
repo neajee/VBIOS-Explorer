@@ -1,6 +1,9 @@
 // Translate complete technical phrases before generic terminology. Do not alter raw firmware strings.
 import {localize} from './index.js';
 const phrases={
+  "逻辑地址跳过中间 EFI 镜像":"Logical addressing skips the intervening EFI image",
+  "未确认字段含义；原始整数":"Unconfirmed field meaning; raw integer",
+  "Pascal 0x50 布局经样本交叉核对；字段语义部分待确认":"Pascal 0x50 layout cross-checked against samples; some field semantics remain provisional",
   "完整记录可展开查看；未知字段不赋予物理含义":"Expand to inspect the record; unknown fields are not assigned physical meaning",
   "未支持的版本或布局；仅保留原始字节":"Unsupported version or layout; raw bytes retained",
   "按版本解析表头、记录及已确认字段":"Decode header, records and verified fields by version",

@@ -1,6 +1,7 @@
 import {hex,validSize} from './format.js';
 import {decodeToken,decodeBoardTables} from './decoders.js';
 import {parseImage} from './pci.js';
+import {createAddressSpace} from './address.js';
 import {decodeDcbPaths,decodeModernFalcon} from './structures.js';
 /* Read-only NVIDIA option ROM parser. Offsets are file-relative in exported records. */
 const tokenNames={B:'BIOS 信息',M:'显存配置',P:'性能 / 功耗',I:'初始化脚本',U:'显示控制',d:'DisplayPort',p:'Falcon 固件',S:'字符串',C:'时钟',D:'面板',L:'LVDS',T:'TMDS',V:'虚拟 Strap',c:'32-bit 指针',A:'DAC','2':'I2C',N:'空操作',x:'MXM 模块配置',u:'UEFI 驱动数据',i:'内部信息（部分识别）',R:'桥接固件'};
@@ -19,34 +20,34 @@ export function parseROM(bytes,name='ROM'){
  for(let i=0;i<64&&ok(base,0x1a);i++){
   const info=parseImage({b,ok,u16,u32,sig,add,warn},base,i);
   if(!info)break;images.push(info);if(info.type===0&&!legacy)legacy=info;
-  if(info.last)break;base+=info.length;
+  base+=info.length;if(info.last)break;
  }
  if(images.length&&!images.at(-1).last)warn('PCI 镜像链未发现末尾标志');
  const primary=legacy||images[0];if(primary){add('概览','PCI ID',`${hex(primary.vendor)} : ${hex(primary.device)}`,primary.pcir+4,4);add('概览','镜像数量',images.length);}
- const origin=legacy?.base??0,end=legacy?origin+legacy.length:n;
- const modern=legacy&&images.find(im=>im.type===0xe0&&im.base>=end);
- const inside=(o,l=1)=>ok(o,l)&&o>=origin&&o+l<=end;
+ const space=createAddressSpace(images,n),{origin,end,resolve,limit}=space,modern=space.extension;
+ const inside=(o,l=1)=>ok(o,l)&&space.contains(o,l);
+ if(modern){add('PCI / UEFI','Legacy logical length',hex(space.legacySize,6),null,0);add('PCI / UEFI','Firmware extension base',hex(modern.base,6),modern.base,2,'逻辑地址跳过中间 EFI 镜像',modern.base,'Nouveau bios/base.c');add('PCI / UEFI','Extension address adjustment',hex(modern.base-space.legacySize,6),null,0,'逻辑地址大于等于 Legacy 长度时使用此偏移',null,'Nouveau bios/base.c');}
  let bit=-1;
  for(let o=origin;o+12<=end;o++)if(sig(o,[255,184,66,73,84,0])){const h=u8(o+8),r=u8(o+9),c=u8(o+10);if(h>=12&&r>=6&&inside(o,h+r*c)){let sum=0;for(let j=0;j<h;j++)sum=(sum+b[o+j])&255;if(sum===0&&u16(o+6)===0x100){bit=o;break;}warn(`忽略校验失败或未知版本 BIT 候选：${hex(o)}`);}}
- const ptr=(g,k,p,w=2,base=origin)=>{const v=w===2?u16(p):u32(p),t=base+v;add(g,k,v?hex(v,w*2):'NULL',p,w,v?(inside(t)?'指向 ROM 数据':'指针超出文件'):'未配置',v&&inside(t)?t:null);return v&&inside(t)?t:null;};
+ const ptr=(g,k,p,w=2,base=origin)=>{const v=w===2?u16(p):u32(p),t=base===origin?resolve(v):base+v;add(g,k,v?hex(v,w*2):'NULL',p,w,v?(inside(t)?'指向 ROM 数据':'指针超出文件'):'未配置',v&&inside(t)?t:null);return v&&inside(t)?t:null;};
  if(bit<0)warn('未识别到通过校验的 BIT 1.0；不推测私有结构。');else{
   const h=u8(bit+8),r=u8(bit+9),c=u8(bit+10);add('概览','BIT 版本','1.0',bit+6,2);add('BIT 数据表','BIT 表头',`${c} 个 token · 校验通过`,bit,h);
   const seen={};
   for(let i=0;i<c;i++){
-   const t=bit+h+i*r,id=String.fromCharCode(u8(t)),v=u8(t+1),len=u16(t+2),p=u16(t+4),o=origin+p;const k=`${id} · ${tokenNames[id]||'未知 Token'}${seen[id]?' #'+(seen[id]+1):''}`;seen[id]=(seen[id]||0)+1;
+   const t=bit+h+i*r,id=String.fromCharCode(u8(t)),v=u8(t+1),len=u16(t+2),p=u16(t+4),o=resolve(p,len);const k=`${id} · ${tokenNames[id]||'未知 Token'}${seen[id]?' #'+(seen[id]+1):''}`;seen[id]=(seen[id]||0)+1;
    add('BIT 数据表',k,`v${v} / ${len} B / ${p?hex(p):'NULL'}`,t,r,p&&inside(o,len)?'数据区有效':(!p?'未配置 / 空操作':'范围无效'),p&&inside(o,len)?o:null);
    if(!p||!len||!inside(o,len)){if(p&&len)warn(`BIT ${id} 数据越界。`);continue;}
-   if(modern&&id==='p'&&v===2&&len>=4){decodeModernFalcon({b,u32,ok,add,warn},legacy,modern,images,o);continue;}
-   decodeToken({b,u16,u32,inside,ok,origin,add,warn},id,v,o,len);
+   if(modern&&id==='p'&&v===2&&len>=4){decodeModernFalcon({b,u32,ok,add,warn,resolve,inside},legacy,modern,images,o);continue;}
+   decodeToken({b,u16,u32,inside,ok,origin,resolve,limit,add,warn},id,v,o,len);
   }
  }
  // DCB 4.x: verify magic and bounds; prefer ROM header pointer at 0x36.
  let dcb=-1;const good=o=>inside(o,10)&&[0x40,0x41].includes(b[o])&&b[o+1]>=10&&b[o+3]>=8&&sig(o+6,[0xcb,0xbd,0xdc,0x4e])&&inside(o,b[o+1]+b[o+2]*b[o+3]);
- if(inside(origin+0x36,2)){const q=origin+u16(origin+0x36);if(good(q))dcb=q;else if(q!==origin&&inside(q,1)&&b[q]===0x42)warn('DCB 0x42：公开 Nouveau 解析器未支持，保留原始字节');}
+ if(inside(origin+0x36,2)){const q=resolve(u16(origin+0x36));if(good(q))dcb=q;else if(q!==origin&&inside(q,1)&&b[q]===0x42)warn('DCB 0x42：公开 Nouveau 解析器未支持，保留原始字节');}
  if(dcb<0)for(let o=origin;o+10<=end;o++){if(good(o)){dcb=o;break;}}
  if(dcb>=0){const g='显示接口',h=b[dcb+1],c=b[dcb+2],r=b[dcb+3];add(g,'DCB 版本',hex(b[dcb],2),dcb,1);add(g,'DCB 条目数',c,dcb+2,1,'包含结束及跳过条目');for(const [x,k] of [[4,'Communications Table'],[10,'GPIO Table'],[12,'Input Devices'],[14,'Personal Cinema'],[16,'Spread Spectrum'],[18,'I2C Devices'],[20,'Connector Table']])if(x+2<=h)ptr(g,k,dcb+x);
   decodeDcbPaths({b,u32,add},dcb,h,c,r);
-   const devices=decodeBoardTables({b,u16,u32,origin,inside,add,warn},dcb,h);
+   const devices=decodeBoardTables({b,u16,u32,origin,resolve,inside,add,warn},dcb,h);
    // Resolve the resistor count only after DCB external devices have been decoded.
    const railFields=fields.filter(f=>f.group==='功耗预算'&&f.key.includes('电流检测 #')&&f.key.endsWith('外部设备索引'));
    for(const f of railFields){const id=Number(f.value.slice(1)),ty=devices[id],cnt=ty===0x4e?3:ty===0x4c||ty===0x4d?1:0;if(!cnt)continue;

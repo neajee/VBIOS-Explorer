@@ -32,3 +32,7 @@
 ## 4.0.5 BIT P 深入解析
 
 参考 [envytools power.c](https://github.com/envytools/envytools/blob/master/nvbios/power.c) 和 [NVIDIA nvgpu bios.h](https://github.com/OE4T/linux-nvgpu/blob/patches-rel-36/drivers/gpu/nvgpu/include/nvgpu/bios.h)。新增独立 power-tables.js：温度传感器、温度通道、温度策略（1/32°C）、风扇曲线、VFE 0x30、vP-State 0x20、电压轨/设备/策略、功率拓扑及现代功率策略、LPWR 总索引及 GR/MS 位域。其他 envytools 已确认固定记录布局的低功耗、温度校正、泄漏、DI/DT 等表提供版本、表头、记录大小、数量和可展开原始记录，不虚构未公开物理语义。现代功率策略限制值及部分频率/比例编码仍保留原始单位，需按类型进一步确认。新增解析限制在相邻目录指针和文件边界内。真实 GP104 ROM 样本尚未验证。
+
+## GP104 多镜像地址映射修复 (4.0.6)
+
+依据 [Nouveau nvbios_addr](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/nouveau/nvkm/subdev/bios/base.c)：低地址相对 Legacy 镜像，高地址从首个 0xE0 镜像映射，跳过 EFI；所有输出偏移仍为文件位置。两种真实 GP104 样本布局的 Legacy 长度为 0xF200，首个扩展镜像位于 0x20400 或 0x20C00。32 个非空 BIT P 指针的表头经本地二进制检查确认；真实 ROM 不入库。补充 Pascal VFE 七字节表头、PSI 空表、短电压策略记录、vP-State 0x20 频率比例和 Falcon 目录描述符元数据。P-State 0x50 的记录布局基于样本交叉核对，频率字段参考 0x60 定义，只标为候选，不当成已验证的硬件参数。

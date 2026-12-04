@@ -19,10 +19,10 @@ export function decodeDcbPaths({b,u32,add},dcb,h,c,r){
 }
 // Nova uses a logical address space consisting of the first legacy image and
 // the contiguous FWSEC suffix. EFI bytes between them are not counted.
-export function decodeModernFalcon({b,u32,ok,add,warn},legacy,fwsec,images,o){
+export function decodeModernFalcon({b,u32,ok,add,warn,resolve,inside},legacy,fwsec,images,o){
  const src='Linux nova-core/vbios.rs',g='Falcon 微码',prefix='p v2 · ',last=images.at(-1),end=last.base+last.length;
- const within=(p,n)=>ok(p,n)&&p>=fwsec.base&&p+n<=end;
- const map=v=>v>=legacy.length?fwsec.base+(v-legacy.length):null;
+ const within=(p,n)=>inside?inside(p,n):ok(p,n)&&p>=fwsec.base&&p+n<=end;
+ const map=v=>!v?null:resolve?resolve(v):v>=legacy.length?fwsec.base+(v-legacy.length):null;
  const ptr=u32(o),t=map(ptr);
  const put=(k,v,p,s,n='',target=null)=>add(g,prefix+k,v,p,s,n,target,src);
  put('Falcon 逻辑目录偏移',hex(ptr,8),o,4,'Nova FWSEC 地址映射',t!==null&&within(t,4)?t:null);
@@ -33,9 +33,23 @@ export function decodeModernFalcon({b,u32,ok,add,warn},legacy,fwsec,images,o){
  put('Falcon 目录条目数',c,t+3,1);
  for(let i=0;i<c;i++){
   const e=t+h+i*r,app=b[e],p=map(u32(e+2)),L='Falcon #'+i+' · ';
-  put(L+'应用 ID',({5:'FIRMWARE_SEC_LIC',69:'FWSEC_DBG',133:'FWSEC_PROD'})[app]||hex(app,2),e,1);
+  put(L+'应用 ID',({0:'Unused',1:'PRE_OS',4:'DEVINIT',5:'FIRMWARE_SEC_LIC',69:'FWSEC_DBG',133:'FWSEC_PROD'})[app]||hex(app,2),e,1);
   put(L+'目标处理器 ID',hex(b[e+1],2),e+1,1);
   put(L+'逻辑描述符偏移',hex(u32(e+2),8),e+2,4,'Nova FWSEC 地址映射',p!==null&&within(p,2)?p:null);
-  if(app===133&&p!==null&&within(p,2))put(L+'描述符版本',b[p+1],p+1,1,'仅识别版本；未验证签名或载荷');
+  if(p!==null&&within(p,4)&&app!==0){
+   const word=u32(p),versioned=Boolean(word&1),ver=versioned?(word>>>8)&255:1,ds=versioned?word>>>16:48;
+   if(app===133&&within(p,2))put(L+'描述符版本',b[p+1],p+1,1,'仅识别版本；未验证签名或载荷');
+   else if((b[e+1]===1&&[1,4].includes(app))||(versioned&&ver===2)){
+    const min=ver===1?48:ver===2?60:0;
+    if(min&&ds>=min&&within(p,ds)){
+     put(L+'描述符版本',ver,p,versioned?4:1,'NVIDIA nvgpu bios.h');
+     put(L+'Descriptor size',ds+' B',p,versioned?4:1);
+     const shift=versioned?4:0;
+     for(const [i,k] of ['Stored size','Uncompressed size','Virtual entry','Interface offset','IMEM physical base','IMEM load size','IMEM virtual base','IMEM secure base','IMEM secure size','DMEM offset','DMEM physical base','DMEM load size'].entries()){
+      const q=p+shift+i*4;put(L+k,[0,1,5,8,11].includes(i)?u32(q)+' B':hex(u32(q),8),q,4,'NVIDIA nvgpu bios.h; descriptor metadata only');
+     }
+    }
+   }
+  }
  }
 }

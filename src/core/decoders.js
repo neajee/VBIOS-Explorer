@@ -23,7 +23,7 @@ function decodeRomText(bytes){
  */
 const EXT_SRC='Nouveau bios/';
 function extraDecoders(ctx,emit){
- const {b,u16,u32,ok,origin,warn}=ctx;
+ const {b,u16,u32,origin,warn}=ctx,ok=ctx.inside??ctx.ok,resolve=ctx.resolve??(a=>origin+a);
  const out=(g,k,v,p,s,n,src,t=null)=>emit(g,k,v,p,s,n,EXT_SRC+src,t);
  const fail=(g,k,t,src)=>out(g,k,ok(t)?`不支持或损坏（版本 ${hex(b[t],2)}）`:'超出 ROM',t,ok(t)?1:0,'未通过版本/长度校验，不推测字段',src);
  function shape(t,versions,order,minH,minR,src,g,k){
@@ -55,13 +55,13 @@ function extraDecoders(ctx,emit){
    }
   }if(c*m>2048)warn(name+' 子项展示限制 2048 项');
  }
- function pll(t){const g='时钟配置',src='pll.c',q=shape(t,[0x40,0x50],[2,3],4,b[t]===0x40?11:19,src,g,'PLL 锁相环限制');if(!q)return;for(let i=0;i<q.c;i++){let e=t+q.h+i*q.r,L=`PLL #${i} · `;out(g,L+'类型编码',hex(b[e],2),e,1,'时钟域编号；不强行映射至核心/显存',src);let z=e+5;if(q.v===0x40){z=origin+u16(e+1);if(!ok(z,14)){fail(g,L+'限制数据',z,src);continue;}out(g,L+'寄存器 MMIO',hex(u32(e+3),8),e+3,4,'GPU 寄存器地址，不是文件偏移',src);}out(g,L+'参考时钟',u16(e+(q.v===0x40?9:1))+' MHz',e+(q.v===0x40?9:1),2,'PLL 输入基准，不是 GPU 当前频率',src);for(let j=0;j<4;j++)out(g,L+['VCO 最低频率','VCO 最高频率','输入最低频率','输入最高频率'][j],u16(z+j*2)+' MHz',z+j*2,2,'PLL 允许范围',src);for(let j=0;j<6;j++)out(g,L+['M 最小','M 最大','N 最小','N 最大','P 最小','P 最大'][j],b[z+8+j],z+8+j,1,'分频/倍频参数范围',src);}}
+ function pll(t){const g='时钟配置',src='pll.c',q=shape(t,[0x40,0x50],[2,3],4,b[t]===0x40?11:19,src,g,'PLL 锁相环限制');if(!q)return;for(let i=0;i<q.c;i++){let e=t+q.h+i*q.r,L=`PLL #${i} · `;out(g,L+'类型编码',hex(b[e],2),e,1,'时钟域编号；不强行映射至核心/显存',src);let z=e+5;if(q.v===0x40){z=resolve(u16(e+1));if(!ok(z,14)){fail(g,L+'限制数据',z,src);continue;}out(g,L+'寄存器 MMIO',hex(u32(e+3),8),e+3,4,'GPU 寄存器地址，不是文件偏移',src);}out(g,L+'参考时钟',u16(e+(q.v===0x40?9:1))+' MHz',e+(q.v===0x40?9:1),2,'PLL 输入基准，不是 GPU 当前频率',src);for(let j=0;j<4;j++)out(g,L+['VCO 最低频率','VCO 最高频率','输入最低频率','输入最高频率'][j],u16(z+j*2)+' MHz',z+j*2,2,'PLL 允许范围',src);for(let j=0;j<6;j++)out(g,L+['M 最小','M 最大','N 最小','N 最大','P 最小','P 最大'][j],b[z+8+j],z+8+j,1,'分频/倍频参数范围',src);}}
  function icc(t){const g='功耗预算',src='iccsense.c',q=shape(t,[0x10,0x20],[2,3],4,b[t]===0x10?3:5,src,g,'电流检测 ICCSENSE');if(!q)return;for(let i=0;i<q.c;i++){const e=t+q.h+i*q.r,L=`电流检测 #${i} · `,old=q.v===0x10;out(g,L+'检测模式',old?Number((b[e+1]&248)===248):b[e],e+(old?1:0),1,'模式编号，非电流大小',src);out(g,L+'外部设备索引',`#${b[e+(old?2:1)]}`,e+(old?2:1),1,'关联 DCB 外部设备表',src);}}
  return {nested,pll,icc};
 }
-function decodeBoardTables(ctx,dcb,h){const {b,u16,u32,origin,inside,add,warn}=ctx,G='板卡配置';const devices=[];
+function decodeBoardTables(ctx,dcb,h){const {b,u16,u32,origin,inside,add,warn}=ctx,G='板卡配置',resolve=ctx.resolve??(a=>origin+a);const devices=[];
  const put=(k,v,p,s,n,src)=>add(G,k,v,p,s,n,null,EXT_SRC+src);
- const walk=(x,name,versions,min,fn,src)=>{if(x+2>h)return;const ptr=u16(dcb+x);if(!ptr)return;const t=origin+ptr;if(!inside(t,4)||!versions.includes(b[t])){warn(name+' 版本未知或越界');return;}const hd=b[t+1],c=b[t+2],r=b[t+3];if(hd<4||r<(src==='gpio.c'?(b[t]===0x30?2:b[t]===0x41?5:4):min)||!inside(t,hd+c*r)){warn(name+' 长度异常');return;}put(name,`${hex(b[t],2)} · ${c} 条`,t,hd,`记录长度 ${r} B`,src);for(let i=0;i<c;i++)fn(t+hd+i*r,r,i,b[t]);};
+ const walk=(x,name,versions,min,fn,src)=>{if(x+2>h)return;const ptr=u16(dcb+x);if(!ptr)return;const t=resolve(ptr);if(!inside(t,4)||!versions.includes(b[t])){warn(name+' 版本未知或越界');return;}const hd=b[t+1],c=b[t+2],r=b[t+3];if(hd<4||r<(src==='gpio.c'?(b[t]===0x30?2:b[t]===0x41?5:4):min)||!inside(t,hd+c*r)){warn(name+' 长度异常');return;}put(name,`${hex(b[t],2)} · ${c} 条`,t,hd,`记录长度 ${r} B`,src);for(let i=0;i<c;i++)fn(t+hd+i*r,r,i,b[t]);};
  if(b[dcb]===0x42)return devices;
  walk(4,'I²C / AUX 通信表',[0x40,0x41],4,(e,r,i,v)=>{const a=u32(e),L=`通信 #${i} · `;if(v===0x41){const fmt=x=>x===31?'未使用':`通道 ${x}`;put(L+'I²C',fmt(a&31),e,2,'用于板载控制芯片 / DDC','i2c.c');put(L+'DP AUX',fmt((a>>>5)&31),e,2,'DisplayPort 辅助通道','i2c.c');}else put(L+'控制类型 / 参数',`${hex(b[e+3],2)} / ${hex(a&0xffffff,6)}`,e,4,'旧版控制编码','i2c.c');},'i2c.c');
  walk(10,'GPIO 引脚表',[0x30,0x40,0x41],2,(e,r,i,v)=>{
@@ -77,7 +77,7 @@ function decodeBoardTables(ctx,dcb,h){const {b,u16,u32,origin,inside,add,warn}=c
 }
 
 function decodeToken(ctx,id,v,o,len){
- const {b,u16,u32,inside,ok,origin,add,warn}=ctx;
+ const {b,u16,u32,inside,origin,add,warn}=ctx,ok=inside,resolve=ctx.resolve??(a=>origin+a),limit=ctx.limit??(()=>b.length);
  const group=({B:'BIOS 信息',S:'BIOS 信息',M:'显存配置',C:'时钟配置',P:'性能 / 功耗',I:'初始化 / Falcon',p:'初始化 / Falcon',V:'显存配置',u:'PCI / UEFI',x:'板卡配置',i:'板卡配置','2':'板卡配置',A:'显示接口',D:'显示接口',L:'显示接口',T:'显示接口',U:'显示接口',d:'显示接口',R:'板卡配置'})[id]||'未解码数据';
  const g=group, used=new Uint8Array(len), prefix=`${id} v${v} · `;
  const extra=extraDecoders(ctx,(G,k,val,pp,sz,note,source,target)=>add(G,prefix+k,val,pp,sz,note,target,source));
@@ -88,7 +88,7 @@ function decodeToken(ctx,id,v,o,len){
  const read=(p,w)=>w===1?b[p]:w===2?u16(p):w===4?u32(p):null;
  function field(x,w,k,note='',fmt=null,source=BIT_SOURCE){if(!has(x,w))return null;mark(x,w);const p=o+x,val=read(p,w);emit(k,fmt?fmt(val):val===null?raw(p,w):`${val} (${hex(val,w*2)})`,p,w,note,null,source);return val;}
  function flag(x,bit,k,note='',source=BIT_SOURCE){if(has(x,1)){mark(x,1);emit(k,(b[o+x]>>bit)&1?'1 · 置位':'0 · 未置位',o+x,1,`bit ${bit} · ${note}`,null,source);}}
- function ptr(x,w,k,note='',fn=null,source=BIT_SOURCE){if(!has(x,w))return null;mark(x,w);const p=o+x,val=read(p,w),t=origin+val,valid=val!==0&&(w===2?inside(t):ok(t));emit(k,val?hex(val,w*2):'NULL',p,w,(val?(valid?'指向文件内数据；子表结构须另行验证':'目标超出文件'):'未配置')+(note?'；'+note:''),valid?t:null,source);if(valid&&fn)fn(t,k);return valid?t:null;}
+ function ptr(x,w,k,note='',fn=null,source=BIT_SOURCE){if(!has(x,w))return null;mark(x,w);const p=o+x,val=read(p,w),t=resolve(val),valid=val!==0&&inside(t);emit(k,val?hex(val,w*2):'NULL',p,w,(val?(valid?'指向文件内数据；子表结构须另行验证':'目标超出文件'):'未配置')+(note?'；'+note:''),valid?t:null,source);if(valid&&fn)fn(t,k);return valid?t:null;}
  const ptrs=(names,w=2,start=0)=>names.forEach((k,j)=>ptr(start+j*w,w,k));
  function memoryType(t){const src='Nouveau M0203 / Envytools';if(!inside(t,4)||b[t]!==0x10){emit('显存信息表 · 版本',ok(t)?hex(b[t],2):'不可读取',t,1,'未支持或超出 Legacy 范围',null,src);return;}const h=b[t+1],r=b[t+2],c=b[t+3];if(h<4||r<1||!inside(t,h+r*c)){warn('显存信息表长度非法');return;}emit('显存信息表',`版本 0x10 · ${c} 条`,t,h,`表头 ${h} B；记录 ${r} B`,null,src);for(let j=0;j<c;j++){const p=t+h+r*j;emit(`显存配置 ${j} · 类型`,({0:'DDR2',1:'DDR3',2:'GDDR3',3:'GDDR5',6:'HBM2',8:'GDDR5X',9:'GDDR6',15:'跳过'})[b[p]&15]||`未知编码 ${hex(b[p]&15,1)}`,p,1,`低四位编码；候选配置而非实测；原始记录 ${raw(p,r)}`,null,src);}}
  function memoryClock(t){const src='NVIDIA Memory Clock Table 0x11';if(!ok(t,6)||b[t]!==0x11)return;const h=b[t+1],r=b[t+2],s=b[t+3],m=b[t+4],c=b[t+5],stride=r+s*m;if(h<6||r<4||(m&&s<1)||!ok(t,h+stride*c)){warn('显存频率表长度非法');return;}emit('显存频率表 · 表头',`0x11 · ${c} 个频段 · 每段 ${m} 个配置`,t,h,`基础记录 ${r} B / Strap ${s} B`,null,src);for(let j=0;j<c;j++){let p=t+h+j*stride;emit(`显存频段 ${j} · 最低频率`,`${u16(p)&0x3fff} MHz`,p,2,'固件频段下限，不是实时频率',null,src);emit(`显存频段 ${j} · 最高频率`,`${u16(p+2)&0x3fff} MHz`,p+2,2,'固件频段上限，不是等效数据率',null,src);for(let k=0;k<m;k++){if(j*m+k>=2048){if(j*m+k===2048)warn("显存频率表配置过多，详细索引展示限制为 2048 项。");break;}let z=p+r+k*s;emit(`频段 ${j} / 配置 ${k} · 时序索引`,b[z],z,1,'指向显存微调记录的索引',null,src);}}}
@@ -103,7 +103,7 @@ function decodeToken(ctx,id,v,o,len){
  if(id==='C'&&v===2){ptr(0,4,'PLL 锁相环信息表','PLL 频率限制',extra.pll);ptrs(['VBE 模式像素时钟表','时钟域表','时钟编程表','NAFLL 表','ADC 表','频率控制器表'],4,4);}
  if(id==='C'&&v===1){ptr(0,4,'PLL 寄存器表');ptr(4,4,'时钟切换脚本');ptr(8,2,'PLL 信息表','PLL 频率限制',extra.pll);ptr(10,4,'固定频率表');ptr(14,2,'FIFO 表');ptr(16,2,'抗噪 PLL 表');}
  if(id==='D'&&v===1)ptrs(['面板 VESA 时序表','平板显示器内部配置表']);
- if(id==='I'&&v===1){ptr(0,2,'设备初始化脚本表','静态解码，不执行',t=>{for(let i=0;i<64&&inside(t+i*2,2);i++){const d=u16(t+i*2);if(!d)break;let e=origin+d;emit(`脚本 #${i}`,inside(e)?'初始化脚本':'无效位置',t+i*2,2,'脚本入口',inside(e)?e:null,'Nouveau bios/init.c');if(!inside(e))break;for(let j=0;j<128&&inside(e);j++){const op=b[e],sz=({0x71:1,0x74:3,0x75:2,0x76:2,0x7a:9})[op];if(!sz||!inside(e,sz)){emit(`脚本 #${i} · 指令 ${j}`,`停止：未支持操作码 ${hex(op,2)}`,e,1,'不猜测长度，防止后续错位',null,'Nouveau bios/init.c');break;}const val=op===0x71?'结束脚本':op===0x74?`等待 ${u16(e+1)} µs`:op===0x75||op===0x76?`检查${op===0x76?' I/O ':''}条件 #${b[e+1]}`:`寄存器 ${hex(u32(e+1),8)} ← ${hex(u32(e+5),8)}`;emit(`脚本 #${i} · 指令 ${j}`,val,e,sz,'静态声明，不执行、不代表实际硬件写入',null,'Nouveau bios/init.c');if(op===0x71)break;e+=sz;}}});ptrs(['宏索引表','宏定义表','条件判断表','I/O 条件表','I/O 标志条件表','初始化函数表','私有启动脚本','数据数组表','PCIe 设置脚本','Devinit 表区'],2,2);field(22,2,'Devinit 表区长度（字节）');ptr(24,2,'启动脚本区');field(26,2,'启动脚本区长度（字节）');ptr(28,2,'NVLink 配置');ptr(30,2,'非 GC6 启动脚本区');field(32,2,'非 GC6 脚本区长度（字节）');}
+ if(id==='I'&&v===1){ptr(0,2,'设备初始化脚本表','静态解码，不执行',t=>{for(let i=0;i<64&&inside(t+i*2,2);i++){const d=u16(t+i*2);if(!d)break;let e=resolve(d);emit(`脚本 #${i}`,inside(e)?'初始化脚本':'无效位置',t+i*2,2,'脚本入口',inside(e)?e:null,'Nouveau bios/init.c');if(!inside(e))break;for(let j=0;j<128&&inside(e);j++){const op=b[e],sz=({0x71:1,0x74:3,0x75:2,0x76:2,0x7a:9})[op];if(!sz||!inside(e,sz)){emit(`脚本 #${i} · 指令 ${j}`,`停止：未支持操作码 ${hex(op,2)}`,e,1,'不猜测长度，防止后续错位',null,'Nouveau bios/init.c');break;}const val=op===0x71?'结束脚本':op===0x74?`等待 ${u16(e+1)} µs`:op===0x75||op===0x76?`检查${op===0x76?' I/O ':''}条件 #${b[e+1]}`:`寄存器 ${hex(u32(e+1),8)} ← ${hex(u32(e+5),8)}`;emit(`脚本 #${i} · 指令 ${j}`,val,e,sz,'静态声明，不执行、不代表实际硬件写入',null,'Nouveau bios/init.c');if(op===0x71)break;e+=sz;}}});ptrs(['宏索引表','宏定义表','条件判断表','I/O 条件表','I/O 标志条件表','初始化函数表','私有启动脚本','数据数组表','PCIe 设置脚本','Devinit 表区'],2,2);field(22,2,'Devinit 表区长度（字节）');ptr(24,2,'启动脚本区');field(26,2,'启动脚本区长度（字节）');ptr(28,2,'NVLink 配置');ptr(30,2,'非 GC6 启动脚本区');field(32,2,'非 GC6 脚本区长度（字节）');}
  if(id==='L'&&v===1)ptr(0,2,'LVDS 信息表');
  if(id==='M'&&v===1){ptr(0,2,'显存复位脚本');field(2,1,'显存 Strap 配置数','不是显存颗粒数');ptrs(['Strap 映射表','VREF 开启脚本','DQS 开启脚本','DLCELL 开启脚本','DLCELL 关闭脚本'],2,3);}
  if(id==='M'&&v===2){field(0,1,'显存 Strap 配置数','不是通道数或颗粒数');ptr(1,2,'显存 Strap 映射表');ptr(3,2,'显存信息表','候选显存配置',memoryType);ptr(5,4,'M0205 候选配置表','官方规范标为保留；Nouveau 实现读取，按版本校验',t=>extra.nested(t,'M0205'),'Nouveau bios/M0205.c');ptr(9,4,'M0209 候选位域表','官方规范标为保留；Nouveau 实现读取，按版本校验',t=>extra.nested(t,'M0209'),'Nouveau bios/M0209.c');ptr(13,4,'显存分区信息表');ptr(17,4,'显存初始化脚本列表');}
@@ -165,7 +165,7 @@ function decodeToken(ctx,id,v,o,len){
   for(let i=0;i<Math.min(xnr,64);i++){const e=t+hdr+cnt*len+i*xsz;emitG(G,`步进 ${i} · 频率 / 电压索引`,`${u16(e)} MHz / #${b[e+4]}`,e,xsz,'电压索引指向电压表',src)}}
  function falconDir(t){const src=NS+'pmu.c',G='Falcon 微码';if(!inside(t,4))return;const hdr=b[t+1],len=b[t+2],cnt=b[t+3];if(hdr<4||len<6||!inside(t,hdr+cnt*len)){warn('Falcon 微码目录长度非法');return}
   emitG(G,'目录 · 表头',`${cnt} 个条目`,t,hdr,`表头 ${hdr} B；每条 ${len} B；Nouveau 注释首字节“可能是版本”：${hex(b[t],2)}`,src);
-  for(let i=0;i<Math.min(cnt,32);i++){const e=t+hdr+i*len,ty=b[e],d=u32(e+2),a=origin+d,L=`条目 ${i} · `;emitG(G,L+'应用 ID',({4:'DEVINIT · 设备初始化',0x85:'FWSEC_PROD（新架构文档）'})[ty]||'未知应用 '+hex(ty,2),e,1,'应用 ID 不是 MMIO 引擎编号',src);emitG(G,L+'目标处理器 ID',b[e+1]===1?'PMU (0x01)':hex(b[e+1],2),e+1,1,'其他处理器编码暂未验证',src);
+  for(let i=0;i<Math.min(cnt,32);i++){const e=t+hdr+i*len,ty=b[e],d=u32(e+2),a=resolve(d),L=`条目 ${i} · `;emitG(G,L+'应用 ID',({4:'DEVINIT · 设备初始化',0x85:'FWSEC_PROD（新架构文档）'})[ty]||'未知应用 '+hex(ty,2),e,1,'应用 ID 不是 MMIO 引擎编号',src);emitG(G,L+'目标处理器 ID',b[e+1]===1?'PMU (0x01)':hex(b[e+1],2),e+1,1,'其他处理器编码暂未验证',src);
    if(!d||!ok(a,1)){emitG(G,L+'描述符',d?`无效 ${hex(d,8)}`:'NULL',e+2,4,d?'指向文件外':'未配置',src);continue}
    emitG(G,L+'描述符位置',hex(a,6),e+2,4,'微码描述符候选位置；布局须另行验证',src,a);
    if(ty!==4||b[e+1]!==1||!inside(a,0x30)){emitG(G,L+'描述符解析状态','未展开',a,4,'仅对 DEVINIT / PMU 使用旧版描述符候选布局；不套用现代 FWSEC 描述符',src);continue;}const ia=u32(a+8),aa=u32(a+0xc),bp=u32(a+0x10),b0=u32(a+0x18),b1=u32(a+0x1c),cs=u32(a+0x20),dof=u32(a+0x24),da=u32(a+0x28),ds=u32(a+0x2c),bs=b1-b0,note='布局取自 Nouveau 对 PMU 微码的读取代码；其他类型是否同布局未验证';
@@ -175,16 +175,16 @@ function decodeToken(ctx,id,v,o,len){
    const dec={0:perfTable,4:t=>extra.nested(t,'rammap'),8:t=>extra.nested(t,'timing'),12:voltTable,16:thermTable,32:vmapTable,40:extra.icc,44:powerTable,48:boostTable,52:cstepTable,56:vpstate,88:fanTable};
    const legacy={12:'电压表',32:'电压映射表',44:'功耗预算',48:'Boost 表',52:'时钟步进表',88:'风扇表'};
    // Bound each new decoder by the next distinct directory pointer; preserve original pointers.
-   const targets=[];for(let x=0;x+4<=len&&x<perfNames.length*4;x+=4){const a=u32(o+x);if(a&&ok(origin+a))targets.push(origin+a);}
+   const targets=[];for(let x=0;x+4<=len&&x<perfNames.length*4;x+=4){const a=u32(o+x);const t=resolve(a);if(a&&inside(t))targets.push(t);}
    const sorted=[...new Set(targets)].sort((a,b)=>a-b);
-   const bounded=t=>sorted.find(p=>p>t)??b.length;
-   const extraSlots=new Set([0x14,0x18,0x20,0x28,0x2c,0x38,0x3c,0x40,0x44,0x48,0x4c,0x50,0x54,0x5c,0x60,0x64,0x68,0x6c,0x70,0x74,0x78,0x7c,0x80,0x84,0x88,0x8c,0x90,0x94,0x98]);
+   const bounded=t=>Math.min(limit(t),sorted.find(p=>p>t)??b.length);
+   const extraSlots=new Set([0x00,0x14,0x18,0x20,0x28,0x2c,0x38,0x3c,0x40,0x44,0x48,0x4c,0x50,0x54,0x5c,0x60,0x64,0x68,0x6c,0x70,0x74,0x78,0x7c,0x80,0x84,0x88,0x8c,0x90,0x94,0x98]);
    for(let j=0;j<perfNames.length&&has(j*4,4);j++){const x=j*4,fn=dec[x],name=perfNames[j],ext=extraSlots.has(x);
     ptr(x,4,name,ext?'按版本解析表头、记录及已确认字段':legacy[x]?`官方目录名；Nouveau 在该偏移采用 ${legacy[x]} 布局，只有版本匹配才展开`:fn?'按子表版本展开':'官方目录已识别，子表格式暂未覆盖',t=>{
-      const specialized=x===0x20&&b[t]===0x30||x===0x38&&b[t]===0x20||x===0x2c&&b[t]===0x30&&b[t+1]>=36&&b[t+2]>=46||x===0x28&&b[t]===0x20&&b[t+1]>=8&&b[t+2]>=21;
+      const specialized=x===0x00&&b[t]===0x50||x===0x20&&b[t]===0x30||x===0x38&&b[t]===0x20||x===0x2c&&b[t]===0x30&&b[t+1]>=36&&b[t+2]>=46||x===0x28&&b[t]===0x20&&b[t+1]>=8&&b[t+2]>=21;
       // Do not run an older decoder against a recognized modern layout.
       if(ext&&(!fn||specialized)){decodePowerSubtable(ctx,x,t,name,bounded(t));return;}
-      if(fn)fn(t,name);
+      if(fn){fn(t,name);if(x===0x04||x===0x08){const end=bounded(t);if(end>t)add('显存配置',prefix+name+' · 完整表范围',end-t+' B',t,end-t,'相邻表指针给出的上界；可通过十六进制查看完整数据',null,'BIT P directory');}}
     },BIT_SOURCE);
    }
   }

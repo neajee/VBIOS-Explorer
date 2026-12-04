@@ -23,7 +23,7 @@ export function parseImage(ctx,base,i){
    put('NPDE 末尾标志',last?'是':'否',ext+10,1,'',null,NOVA);
   }else warn('ROM '+(i+1)+' NPDE length invalid; using PCIR');
  }
- if(type===0x70)last=true;
+ // GP104 files can contain multiple NBSI images; honor physical last flag.
  const info={base,length,pcir:p,pcirLength,pcirLast,npde,vendor:u16(p+4),device:u16(p+6),type,last};
  put('类型',({0:'Legacy x86',3:'EFI / GOP',112:'NBSI',224:'FwSec'})[type]||hex(type,2),p+20,1);
  put('PCI Vendor',hex(info.vendor),p+4,2);put('PCI Device',hex(info.device),p+6,2);

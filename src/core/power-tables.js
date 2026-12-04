@@ -1,4 +1,5 @@
 import {readModernVfe} from './modern-vfe-r6.js';
+import {readFactoryClocks,readThermalPolicies,readThermalMonitor} from './static-power-visuals.js';
 // Read-only BIT P subtable schemas. Each field is an independent interpretation
 // of public NVIDIA nvgpu definitions or envytools nvbios/power.c. No cross-version guesses.
 import {hex} from './format.js';
@@ -72,6 +73,37 @@ export function decodePowerSubtable(ctx,slot,t,name,limit){
   registry?.register('vfe-variable',Array.from({length:vc},(_,i)=>bytes[t+h+i*vr]?t+h+i*vr:null));registry?.register('vfe-equation',Array.from({length:ec},(_,i)=>bytes[t+h+vc*vr+i*er]?t+h+vc*vr+i*er:null));
   for(let i=0;i<vc;i++){const p=t+h+i*vr,L='Variable '+i+' · ';record(p,vr,L,vfeVariableSchema(bytes[p],vc),N);}
   for(let i=0;i<ec;i++){const p=t+h+vc*vr+i*er,L='Equation '+i+' · ',vi=bytes[p+1],inputType=vi<vc?bytes[t+h+vi*vr]:-1;record(p,er,L,vfeEquationSchema(bytes[p],bytes[p+23]&15,vc,ec,inputType),N);}return true;
+ }
+ // P+0x98 is two arrays, not a conventional single fixed-record table.
+ if(slot===0x98){
+  const model=readFactoryClocks(bytes,t,limit);
+  if(!model)return reject();
+  const src='VIX reviewed factory clock record (Turing–Blackwell)';
+  metadata(model.h,5,2);put('Array B record size','5 B',t+4,1,'',src);put('Array B record count',2,t+5,1,'',src);
+  if(model.clockFlag!==null)put('Header clock flag',model.clockFlag,t+6,1,'Physical meaning not established',src);
+  put('Layout status',model.reviewed?'Reviewed geometry':'Invalid entry flag',t,model.h,'Unknown flags invalidate the interpreted record; domain mapping on older GPUs is unverified',src);
+  for(const x of model.rows){const L='Array '+x.id+' · ';put(L+'Flag',x.flag===1?'Enabled (1)':x.flag===0?'Disabled (0)':hex(x.flag,2),x.offset,1,'',src);
+   put(L+'Frequency encoding',x.khz+' kHz',x.offset+1,4,'Array A signed; array B unsigned; disabled values remain raw stored data',src);
+   if(model.reviewed&&x.flag===1)put(L+'Frequency',x.mhz+' MHz',x.offset+1,4,x.id==='A0'?'GPC offset on reviewed modern HAL':x.id==='A1'?'Memory offset on reviewed modern HAL':x.id==='B1'?'Rated boost on reviewed modern HAL':'Physical clock role not confirmed',src);
+  }return true;
+ }
+ // Thermal Monitor only has a publicly established header/record geometry.
+ if(slot===0x94){
+  const model=readThermalMonitor(bytes,t,limit);if(!model)return reject();
+  metadata(model.h,model.r,model.c);
+  put('Interpretation status','Structure only',t,model.h,'No published field units or thermal thresholds; do not infer Celsius',E);
+  if(model.h>4)put('Header record',model.h+' B',t,model.h,'Raw header',E);
+  for(let i=0;i<model.c;i++)record(t+model.h+i*model.r,model.r,'Entry '+i+' · ',[],E);
+  return true;
+ }
+ // Modern thermal policies have reviewed geometries and signed 1/32 °C triplets.
+ if(slot===0x50){
+  const model=readThermalPolicies(bytes,t,limit);
+  if(model){const src='VIX reviewed thermal policy record (Turing–Blackwell)';metadata(model.h,model.r,model.c);
+   if(model.version===0x10)put('Header · Maximum operating temperature index',index(bytes[t+9]),t+9,1,'Only interpreted for matching 0x10 layout',src);
+   for(const row of model.rows){const L='Entry '+row.index+' · ';const schema=[b(0,'Policy class'),b(1,'Channel code')];if(row.policyClass>=1&&row.policyClass<=5)for(let j=0;j<3;j++)schema.push(w(2+j*2,'Temperature T'+j,signedTemp));record(row.offset,model.r,L,schema,src);}
+   return true;
+  }
  }
  if(!within(t,4))return reject();const r=bytes[t+2],c=bytes[t+3];
  const modernPolicy=slot===0x2c&&v===0x30&&h>=36&&r>=46;

@@ -29,13 +29,20 @@ export function integrateCorpusFields(report,b){
    const prefix='M v2 · 显存配置关联表 · ',G='显存配置',allZero=Array.from({length:tim.c},(_,i)=>b.subarray(tp+tim.h+i*tim.stride,tp+tim.h+(i+1)*tim.stride).every(x=>!x));
    const groups=Array.from({length:ic},()=>[]),invalidTranslation=[];
    for(let i=0;i<count;i++){const j=b[sp+i];if(j<ic)groups[j].push(i);else if(j!==255)invalidTranslation.push(i);}
-   const stats={declaredPhysical:count,descriptors:ic,groups:[],invalidTranslation,usedRanges:0};
-   const ranges=[];for(let i=0;i<map.c;i++){let p=mp+map.h+i*map.stride,lo=u16(p)&16383,hi=u16(p+2)&16383;if(lo||hi)ranges.push({i,p,lo,hi});}stats.usedRanges=ranges.length;
+   const stats={declaredPhysical:count,descriptors:ic,groups:[],invalidTranslation,usedRanges:0,invalidRanges:[]};
+   const ranges=[];for(let i=0;i<map.c;i++){
+    const p=mp+map.h+i*map.stride,lo=u16(p)&16383,hi=u16(p+2)&16383;
+    if(!lo&&!hi)continue;
+    // Do not turn a reversed frequency interval into valid timing coverage.
+    const invalidRange=lo>hi; ranges.push({i,p,lo,hi,invalidRange});
+    if(invalidRange)stats.invalidRanges.push({index:i,offset:p,lo,hi});else stats.usedRanges++;
+   }
    for(let j=0;j<ic;j++){
     const q=ip+ih+j*ir,L=prefix+'Entry '+j+' · ',physical=groups[j];let missing=0,good=0,invalid=0;
     add(G,L+'物理 Strap',physical.length?physical.join(', '):'未映射',q,4);
     for(const i of physical)add(G,L+'Strap '+i+' · RAMCFG 电平候选',R5_CODEBOOK[i]??'未定义',sp+i,1,R5_SOURCE,'candidate',q);
-    for(const {i,p,lo,hi} of ranges){
+    for(const {i,p,lo,hi,invalidRange} of ranges){
+     if(invalidRange){invalid++;add(G,L+'频段 '+i+' · 时序引用',`${lo}–${hi} MHz · 无效频段`,p,4);continue;}
      if(j>=map.m){invalid++;continue;}const z=p+map.r+j*map.s,id=b[z];let state=id===255?'未配置':id>=tim.c||allZero[id]?'无效引用':'有效';if(state==='有效')good++;else if(id===255)missing++;else invalid++;
      add(G,L+'频段 '+i+' · 时序引用',`${lo}–${hi} MHz · ${id===255?'FF':('#'+id)} · ${state}`,z,1,R5_SOURCE,'structure',state==='有效'?tp+tim.h+id*tim.stride:null);
     }

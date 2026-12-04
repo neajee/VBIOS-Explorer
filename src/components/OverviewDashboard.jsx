@@ -47,6 +47,24 @@ function PstatePlot({chart,entries,lang}){
   </svg></div><Legend entries={entries.filter(e=>e.m?.states?.length)}/>
  </div>;
 }
+// Signed frequency offsets need a zero axis; never use absolute-value-only bars.
+function SignedBars({rows,entries,unit}){
+ const max=Math.max(1,...rows.flatMap(r=>entries.map(e=>r.values[e.slot])).filter(Number.isFinite).map(Math.abs));
+ return <div className="multi-bars">{rows.map(r=><div key={r.name} className="multi-bar-group"><span className="multi-bar-title">{r.name}</span><div className="multi-bar-series">{entries.map(e=>{const v=r.values[e.slot];return <div className="multi-bar-line" key={e.slot}><span>{e.slot}</span><div className="overview-track" style={{position:'relative'}}><div style={{position:'absolute',left:'50%',top:0,bottom:0,width:'1px',background:'currentColor',opacity:.4}}/>{Number.isFinite(v)&&<div style={{position:'absolute',top:0,bottom:0,left:(v<0?50-Math.abs(v)/max*50:50)+'%',width:Math.abs(v)/max*50+'%',background:SLOT_COLORS[e.slot]}}/>}</div><strong>{Number.isFinite(v)?(v>0?'+':'')+num(v)+' '+unit:'—'}</strong></div>})}</div></div>)}</div>;
+}
+function StaticPowerPanels({entries,lang}){
+ const zh=lang==='zh',L=(a,b)=>zh?a:b;
+ const fc=entries.filter(e=>e.staticPower?.factory?.reviewed);
+ const rows=['A0','A1','B0','B1'].map((id,i)=>({name:[L('A0 · 核心偏移候选','A0 · GPC offset candidate'),L('A1 · 显存偏移候选','A1 · Memory offset candidate'),L('B0 · 时钟角色未确认','B0 · Unverified clock role'),L('B1 · 额定 Boost 候选','B1 · Rated boost candidate')][i],values:Object.fromEntries(fc.map(e=>{const row=e.staticPower.factory.rows.find(x=>x.id===id);return [e.slot,row?.flag===1?row.mhz:undefined]}))}));
+ const hasValues=rs=>rs.some(r=>Object.values(r.values).some(Number.isFinite));
+ const thermal=entries.filter(e=>e.staticPower?.thermal?.rows.some(r=>r.policyClass>=1&&r.policyClass<=5));
+ return <>
+ {hasValues(rows.slice(0,2))&&<Panel title={L('出厂频率偏移','Factory clock offsets')} sub={L('BIT P+0x98 · 有符号 MHz；仅启用记录，物理域名称为现代布局候选','BIT P+0x98 · signed MHz; enabled records only, clock names are modern-layout candidates')}><Legend entries={entries}/><SignedBars rows={rows.slice(0,2)} entries={entries} unit="MHz"/></Panel>}
+ {hasValues(rows.slice(2))&&<Panel title={L('出厂时钟设置','Factory clock settings')} sub={L('BIT P+0x98 · 固件声明，非实时 Boost','BIT P+0x98 · firmware declarations, not live boost')}><Legend entries={entries}/><GroupBars rows={rows.slice(2)} entries={entries} unit="MHz"/></Panel>}
+ {thermal.length>0&&<Panel wide title={L('温度策略','Thermal policies')} sub={L('BIT P+0x50 · 已核对布局的静态温度三元组；不同 ROM 独立展示，不推测阈值角色','BIT P+0x50 · reviewed static temperature triplets; independent ROMs, no inferred threshold roles')}>
+ {thermal.map(e=>{const m=e.staticPower.thermal;const series=m.rows.filter(r=>r.policyClass>=1&&r.policyClass<=5).map(r=>({name:'ROM '+e.slot+' · #'+r.index+(m.maxTempIndex===r.index?' · '+L('最高工作温度策略','Maximum operating temperature policy'):''),color:SLOT_COLORS[e.slot],points:r.temperatures.map((y,x)=>({x,y}))}));return <div key={e.slot} className="multi-image"><b style={{color:SLOT_COLORS[e.slot]}}>ROM {e.slot}</b><Plot series={series} xUnit="T0–T2" unit="°C"/></div>})}</Panel>}
+ </>;
+}
 export default function OverviewDashboard({roms,lang}){
  const zh=lang==='zh',L=(a,b)=>zh?a:b;
  const entries=useMemo(()=>overviewEntries(roms),[roms]);
@@ -63,6 +81,7 @@ export default function OverviewDashboard({roms,lang}){
  {entries.map(e=><div key={e.slot} className="multi-image">{multi&&<strong style={{color:SLOT_COLORS[e.slot]}}>ROM {e.slot} · {kib(e.rom.bytes.length)}</strong>}<div className="overview-image-strip" role="img" aria-label={'ROM '+e.slot+' image layout'}>{e.segments.map(s=><div key={s.base} style={{flexBasis:s.length/maxSize*100+'%',background:IMAGE_COLORS[s.type]??'var(--line)'}}/>)}</div><div className="overview-image-legend">{e.segments.map(s=><span key={s.base}><i style={{background:IMAGE_COLORS[s.type]??'var(--line)'}}/>{imageName(s.type,zh)} · {hex(s.base)} · {kib(s.length)}</span>)}</div></div>)}</Panel>
  {power.some(row=>Object.values(row.values).some(Number.isFinite))&&<Panel title={L('TGP 功耗限制','TGP power limits')} sub={L('唯一识别的 W 单位策略；非实测功耗','Uniquely identified watt policies, not measured power')}><Legend entries={entries}/><GroupBars rows={power} entries={entries} unit="W"/></Panel>}
  {pstate.groups.length>0&&<Panel wide title={L('性能档位频率编码','P-State clock encodings')} sub={pstate.common?L('全部 P 档合并；域 0–7 为候选 MHz，档位间不连线','All P-States · candidate MHz, domains 0–7; no lines between states'):L('全部 P 档合并；不同或未确认布局按 ROM 分层，不强制叠加','All P-States · different or unknown layouts in separate lanes')}><PstatePlot chart={pstate} entries={entries} lang={lang}/></Panel>}
+ <StaticPowerPanels entries={entries} lang={lang}/>
  {fanIds.flatMap(id=>['rpm','duty'].map(key=><Panel key={id+key} title={(key==='rpm'?L('风扇温度 / 转速','Fan temperature / RPM'):L('风扇温度 / 占空比','Fan temperature / duty'))+' #'+id} sub={L('固件控制点，同编号风扇仅作结构对照','Firmware control points; same fan ID is a structural comparison')}><Plot series={entries.flatMap(e=>{const f=e.m?.fan.find(f=>f.id===id);return f?[{name:e.slot,color:SLOT_COLORS[e.slot],points:f.points.map(p=>({x:p.x,y:p[key]}))}]:[];})} xUnit="°C" unit={key==='rpm'?'RPM':'%'} zero/></Panel>))}
  {entries.some(e=>e.m?.memory.length)&&<Panel wide title={L('显存频段与时序关联','Memory ranges and timing references')} sub={L('各 ROM 独立频段；已映射索引不代表时序已验证','Per-ROM ranges; mapped references do not verify physical timings')}>
  {entries.filter(e=>e.m?.memory.length).map(e=><div key={e.slot} className="multi-image"><b style={{color:SLOT_COLORS[e.slot]}}>ROM {e.slot}</b><div className="overview-bars">{e.m.memory.slice(0,32).map(r=><div className="overview-band" key={r.id}><span>{r.lo}–{r.hi} MHz</span><div className="overview-track overview-stacked">{r.refs.map(x=><div key={x.group} style={{flex:1,background:x.index===255?'var(--line)':x.offset==null?COLORS[5]:COLORS[1]}}/>)}</div><strong>{r.refs.filter(x=>x.offset!=null).length}/{r.refs.length}</strong></div>)}</div></div>)}

@@ -58,6 +58,18 @@ try{
  await load(0,0);
  await directory().first().waitFor({timeout:15000});
  assert.equal(await page.locator('.overview-cards .card').count(),7);
+ // The overview owns all analysis visualizations; raw power tables remain separate.
+ assert.equal(await page.locator('.power-workbench').count(),1);
+ const visual=page.locator('.power-workbench');
+ await visual.locator('button[aria-expanded]').click();
+ assert.equal(await visual.locator('.power-tabs button').count(),6);
+ await visual.locator('.power-tabs button').last().click();
+ await visual.locator('.power-scroll table').waitFor();
+ await nav('性能 / 功耗').click();
+ assert.equal(await page.locator('.power-workbench').count(),0);
+ await nav('概览').click();
+ assert.equal(await page.locator('.power-workbench').count(),1);
+ console.log('PASS: visual analysis in overview only; power page retains raw directory');
  const sizes=await page.locator('.overview-cards .card').evaluateAll(cards=>cards.map(c=>({w:c.offsetWidth,h:c.offsetHeight})));
  assert.ok(sizes.every(s=>Math.abs(s.w-sizes[0].w)<=1&&Math.abs(s.h-sizes[0].h)<=1&&s.h<=100));
  assert.equal(await page.locator('main .foot').count(),0);

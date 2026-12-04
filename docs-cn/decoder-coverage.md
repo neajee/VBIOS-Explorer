@@ -86,3 +86,7 @@ P-State 概览统一为单 SVG：档位分组、域 0–7、固定 ROM 配色、
 类型化引用在各解码器创建时注册并在解析末尾解析，覆盖旧电压记录、时钟域/编程、基础 24 字节 VFE、部分功耗及电压策略；未知/禁用目标不生成跳转。现代 VFE 扩展索引与完整补充模块统一仍待处理。
 
 补充：现代 25 字节 VFE 独立识别并注册其真实记录地址，禁用目标不连；旧 24 字节解析不再消费未知尺寸。基础功耗字段拥有固定电压、校正斜率、偏移及索引，GP104 补充模块仅保留审计关系，不重复展示这些已解码参数。0x11 跨表关联同样拒绝短表头，最低/最高频率使用低 14 位。
+
+### 温度与出厂时钟可视化（v4.1.2 后开发）
+
+依据 [VIX tables.py](https://github.com/Panchovix/nvidia-vbios-vix-editor/blob/main/src/nvidia_vbios/rom/tables.py)、[blackwell.py](https://github.com/Panchovix/nvidia-vbios-vix-editor/blob/main/src/nvidia_vbios/rom/blackwell.py) 与 [extended-fields.md](https://github.com/Panchovix/nvidia-vbios-vix-editor/blob/main/docs/extended-fields.md) 的已审查结构，独立实现 P+0x98 两组 5 字节记录：A 组有符号 kHz 偏移，B 组无符号 kHz 时钟值；只对匹配 6/7 字节表头与 2+2 条记录的布局解释数值。禁用记录保留原值但不参与图表，未知标志不参与图表。A0/A1/B1 物理角色只在已审查现代 HAL 成立，界面以候选标示。P+0x50 增加现代温度策略 0x10/40B、0x20/48B 的有符号 1/32°C 三元组，按 ROM 独立展示，0x10 的最大工作温度策略索引单独标注。P+0x94 依据 envytools power.c 仅确认版本、表头、记录长度、记录数；没有可验证温度单位，保留原始记录，不绘制伪温度曲线。所有读数来自静态 ROM，不是硬件实时测量。合成回归测试覆盖截断、符号、禁用、相邻目录边界与重复指针。

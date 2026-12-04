@@ -19,3 +19,12 @@
 - [Nova VBIOS](https://docs.kernel.org/gpu/nova/core/vbios.html)：现代固件查找机制，不可直接套用至 Pascal。
 
 文件偏移、Falcon 内部地址和 GPU MMIO 属于不同地址空间。大写 P 是性能表，小写 p 是 Falcon 目录。ROM 候选配置不能证明实际显存容量、位宽或熔丝状态。有效指针不等于结构已经确认。Pascal 私有版本、完整指令集和寄存器名称映射仍待完善；真实 ROM 验证尚不完整。
+
+## 4.0.4 结构校核
+
+- [envytools nvbios/bios.c](https://github.com/envytools/envytools/blob/master/nvbios/bios.c)：PCIR 对齐、PCI 分类码、Legacy 初始化校验范围、EFI 元数据。
+- [NVIDIA BIT](https://nvidia.github.io/open-gpu-doc/BIOS-Information-Table/BIOS-Information-Table.html)：Token 版本、大小写、16 位与 32 位指针区别；保留未确认字段。
+- [Nouveau dcb.c](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/nouveau/nvkm/subdev/bios/dcb.c)、[gpio.c](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/nouveau/nvkm/subdev/bios/gpio.c)、[timing.c](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/nouveau/nvkm/subdev/bios/timing.c)：DP 速率/通道编码、GPIO 三种版本的位域和时序表头。0x42 DCB 不使用 0x41 布局。
+- [Nova VBIOS](https://docs.kernel.org/gpu/nova/core/vbios.html)、[vbios.rs](https://github.com/torvalds/linux/blob/master/drivers/gpu/nova-core/vbios.rs)：NPDS、NPDE、FWSEC 逻辑偏移不计中间 EFI 镜像；只在识别到 FWSEC 镜像时使用现代地址映射，读取目录和描述符版本，不解析签名或执行微码。
+
+以上是按公开字段布局独立实现的 JavaScript 解析，不直接复制上游驱动代码。测试夹具覆盖结构偏移、镜像遍历和位域；真实 GP104 与现代固件样本仍需验证。DP 参数是固件声明，不能证明接口实际存在或协商速率。未完成完整 rnndb、现代描述符载荷及私有表格式支持。

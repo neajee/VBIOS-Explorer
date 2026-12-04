@@ -1,6 +1,14 @@
 // Translate complete technical phrases before generic terminology. Do not alter raw firmware strings.
 import {localize} from './index.js';
 const phrases={
+"镜像相对偏移": "Image-relative offset",
+"PCIR 相对偏移": "PCIR-relative offset",
+"固件声明，不是协商速率": "Firmware declaration, not negotiated link rate",
+"固件声明，不是实际通道数": "Firmware declaration, not actual lane count",
+"Nouveau param；用途依功能而定": "Nouveau param; meaning depends on function",
+"Nova FWSEC 地址映射": "Nova FWSEC address mapping",
+"仅识别版本；未验证签名或载荷": "Version only; signatures and payload not validated",
+"微码描述符候选位置；布局须另行验证": "Candidate firmware descriptor location; layout requires verification",
   "原始 ROM / PCI、BIT 或 DCB 结构": "Raw ROM / PCI, BIT or DCB structure",
   "指向 ROM 数据": "Points to ROM data",
   "以 512 字节为单位": "In units of 512 bytes",

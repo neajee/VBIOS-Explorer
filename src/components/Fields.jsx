@@ -4,6 +4,8 @@ import {tr,localize,fieldValue} from '../i18n/index.js';
 import {translateDescription} from '../i18n/descriptions.js';
 import {groupTables,groupRecords,tokenParts,isUnknown,isNull,isDecoded} from '../core/grouping.js';
 import Modal from './Modal.jsx';
+import RecordMatrix from './RecordMatrix.jsx';
+import {recordMatrices} from '../core/record-matrix.js';
 import {displayName,displayValue,isDirectoryPointer} from '../core/display-values.js';
 const LIMIT=80;
 const match=(f,q,lang)=>!q||[f.key,f.value,f.note,f.source,f.raw,localize(lang,f.key),fieldValue(lang,f),displayName(lang,f.key),displayValue(lang,f),translateDescription(lang,f.note),f.offset==null?'':hex(f.offset,6),f.target==null?'':hex(f.target,6)].join(' ').toLowerCase().includes(q);
@@ -19,11 +21,13 @@ function Row({item,lang,jump}){
  {open&&<tr className="detail"><td colSpan={2}><dl className="dgrid"><dt>{t('originalValue')}</dt><dd>{String(f.value??'—')}</dd><dt>{t('raw')}</dt><dd><code>{f.raw||'—'}</code></dd><dt>{t('offsetSize')}</dt><dd>{f.offset==null?'—':<><Offset offset={f.offset} size={f.size} jump={jump}/> · {f.size} B</>}</dd>{f.target!=null&&<><dt>{t('target')}</dt><dd><Offset offset={f.target} jump={jump}/></dd></>}{f.note&&<><dt>{t('note')}</dt><dd>{translateDescription(lang,f.note)}</dd></>}</dl></td></tr>}</>;
 }
 function Details({groups,initial,lang,jump,close,query:initialQuery}){
- const t=k=>tr(lang,k),[id,setId]=useState(initial),[query,setQuery]=useState(initialQuery||''),[record,setRecord]=useState(''),[page,setPage]=useState(0);
+ const t=k=>tr(lang,k),[id,setId]=useState(initial),[query,setQuery]=useState(initialQuery||''),[record,setRecord]=useState(''),[page,setPage]=useState(0),[layout,setLayout]=useState('horizontal'),[family,setFamily]=useState('');
  const g=groups.find(x=>x.id===id)??groups[0];
  const records=useMemo(()=>{const pointers=g.items.filter(x=>isDirectoryPointer(x.field)),data=g.items.filter(x=>!isDirectoryPointer(x.field));return data.length&&pointers.length?[...groupRecords(data),{id:'Pointers',items:pointers}]:groupRecords(g.items);},[g]);
  const matched=useMemo(()=>records.map(r=>({...r,items:r.items.filter(x=>match(x.field,query.trim().toLowerCase(),lang))})).filter(r=>r.items.length),[records,query,lang]);
  const selected=matched.find(r=>r.id===record);
+ const matrices=useMemo(()=>recordMatrices(records,f=>match(f,query.trim().toLowerCase(),lang)),[records,query,lang]);
+ const matrix=matrices.find(m=>m.id===family)??matrices[0],horizontal=!!matrix&&!record&&layout==='horizontal';
  // Default to the entire table, preserving record headings while paging bounded rows.
  const items=useMemo(()=>(selected?[selected]:matched.filter(r=>r.id!=='Pointers'||matched.length===1)).flatMap(r=>r.items.map((item,i)=>({...item,section:r.id,uid:r.id+'|'+i}))),[selected,matched]);
  const p=Math.min(page,Math.max(0,Math.ceil(items.length/LIMIT)-1)),visible=items.slice(p*LIMIT,(p+1)*LIMIT);
@@ -33,12 +37,14 @@ function Details({groups,initial,lang,jump,close,query:initialQuery}){
  <div className="modal-controls">
  {groups.length>1&&<label>{t('tableName')}<select aria-label={t('tableName')} value={g.id} onChange={e=>{setId(e.target.value);setRecord('');setPage(0);}}>{groups.map(x=><option key={x.id} value={x.id}>{caption(lang,x)} · {x.items.length}</option>)}</select></label>}
  <label>{t('recordName')}<select aria-label={t('recordName')} value={selected?.id??''} onChange={e=>{setRecord(e.target.value);setPage(0);}}><option value="">{t('allRecords')}</option>{matched.map(r=><option key={r.id} value={r.id}>{recordName(lang,r.id)} · {r.items.length}</option>)}</select></label>
+ {matrices.length>0&&!record&&<div className="seg matrix-layout"><button type="button" aria-pressed={layout==='horizontal'} className={layout==='horizontal'?'on':''} onClick={()=>setLayout('horizontal')}>{t('horizontalRecords')}</button><button type="button" aria-pressed={layout==='vertical'} className={layout==='vertical'?'on':''} onClick={()=>setLayout('vertical')}>{t('verticalRecords')}</button></div>}
+ {horizontal&&matrices.length>1&&<label>{t('recordType')}<select value={matrix.id} onChange={e=>setFamily(e.target.value)}>{matrices.map(m=><option value={m.id} key={m.id}>{displayName(lang,m.id)} · {m.columns.length}</option>)}</select></label>}
  <input className="modal-search" aria-label={t('search')} placeholder={t('search')} value={query} onChange={e=>{setQuery(e.target.value);setRecord('');setPage(0);}}/>
  <span className="muted">{g.token} · {g.items.length} {t('fieldCount')} · {records.length} {t('recordCount')}</span>
  
  </div>
- <div className="modal-scroll" ref={scroll}><table className="field-table value-table"><colgroup><col style={{width:'48%'}}/><col/></colgroup><thead><tr>{['field','value'].map(k=><th key={k} scope="col" data-column={k}>{t(k)}</th>)}</tr></thead><tbody>{visible.map((item,i)=><Fragment key={g.id+'|'+item.uid+'|'+query}>{(i===0||visible[i-1].section!==item.section)&&<tr className="sub"><td colSpan={2}>{recordName(lang,item.section)}</td></tr>}<Row {...{item,lang}} jump={go}/></Fragment>)}</tbody></table>{!items.length&&<p className="empty-small">{t('noResults')}</p>}</div>
- <div className="modal-foot pager actions"><button disabled={!p} onClick={()=>setPage(p-1)}>{t('prev')}</button><button disabled={(p+1)*LIMIT>=items.length} onClick={()=>setPage(p+1)}>{t('next')}</button><span className="muted">{items.length?p*LIMIT+1:0}–{Math.min((p+1)*LIMIT,items.length)} / {items.length}</span></div>
+ {horizontal?<RecordMatrix key={g.id+matrix.id+query} matrix={matrix} lang={lang} jump={go}/>:<><div className="modal-scroll" ref={scroll}><table className="field-table value-table"><colgroup><col style={{width:'48%'}}/><col/></colgroup><thead><tr>{['field','value'].map(k=><th key={k} scope="col" data-column={k}>{t(k)}</th>)}</tr></thead><tbody>{visible.map((item,i)=><Fragment key={g.id+'|'+item.uid+'|'+query}>{(i===0||visible[i-1].section!==item.section)&&<tr className="sub"><td colSpan={2}>{recordName(lang,item.section)}</td></tr>}<Row {...{item,lang}} jump={go}/></Fragment>)}</tbody></table>{!items.length&&<p className="empty-small">{t('noResults')}</p>}</div>
+ <div className="modal-foot pager actions"><button disabled={!p} onClick={()=>setPage(p-1)}>{t('prev')}</button><button disabled={(p+1)*LIMIT>=items.length} onClick={()=>setPage(p+1)}>{t('next')}</button><span className="muted">{items.length?p*LIMIT+1:0}–{Math.min((p+1)*LIMIT,items.length)} / {items.length}</span></div></>}
  </Modal>;
 }
 export default function Fields({fields,allFields,lang,jump,section}){

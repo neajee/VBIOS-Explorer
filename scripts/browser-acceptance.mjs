@@ -79,6 +79,7 @@ try{
  const dim=await page.locator('dialog[open]').boundingBox();
  assert.ok(dim.width>=1200&&dim.height>=800);
  await page.locator('dialog[open] select[aria-label="表 / 结构"]').selectOption({index:1});
+ if(await page.locator('.record-matrix').count()){assert.ok(await page.locator('.record-matrix thead th').count()>2);await page.locator('.matrix-value').first().click();await page.locator('.matrix-detail').waitFor();await page.getByRole('button',{name:'竖排',exact:true}).click();}
  await rows().first().locator('td').first().click();
  await openCount(1,'row detail inside modal');
  assert.equal(await page.locator('dialog[open] [data-action=theme], dialog[open] [data-action=language]').count(),0);
@@ -99,6 +100,7 @@ try{
  await switchLanguage('zh');
  await directory().filter({hasText:'M · 显存配置'}).locator('button.table-name').click();
  await page.locator('dialog[open] select[aria-label="表 / 结构"]').selectOption({index:1});
+ if(await page.locator('.record-matrix').count())await page.getByRole('button',{name:'竖排',exact:true}).click();
  await rows().first().waitFor();
  console.log('PASS: global theme/language, all records, value-first modal and hidden source attribution');
  await page.locator('dialog[open] .modal-search').fill('nonexistent-field-1234');

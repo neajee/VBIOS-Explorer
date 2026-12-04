@@ -1,5 +1,6 @@
 // UI keys are independent of the parser's legacy Chinese report schema.
 export const labels={
+ horizontalRecords:['Horizontal','横排'],verticalRecords:['Vertical','竖排'],recordType:['Record type','记录类型'],prevColumns:['Previous records','上一组记录'],nextColumns:['Next records','下一组记录'],
  originalValue:['Original value','原始值'],rawInteger:['(raw integer)','（原始整数）'],located:['Located','已定位'],technical:['Directory pointers','目录指针'],allRecords:['All records','全部记录'],
  tableDirectory:['Table directory','数据表目录'],tableName:['Table / structure','表 / 结构'],tableSummary:['Summary','摘要'],fieldCount:['fields','字段'],recordCount:['records','记录'],recordName:['Record','记录'],tableHeader:['Header / metadata','表头 / 元数据'],close:['Close','关闭'],
  title:['GPU firmware workbench','GPU 固件工作台'],toolbar:['Toolbar','工具栏'],

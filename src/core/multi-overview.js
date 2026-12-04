@@ -1,5 +1,6 @@
 // Slot names stay stable when B or C is absent. Missing values are not zero.
 import {buildPowerWorkbench} from './power-workbench.js';
+import {staticPowerVisuals} from './static-power-visuals.js';
 import {imageSegments} from './overview-model.js';
 import {compareFields,countDifferent} from './compare.js';
 export const SLOT_COLORS={A:'#5277db',B:'#159d94',C:'#d89b43'};
@@ -9,7 +10,7 @@ export function overviewEntries(roms){
   let m=null;try{m=buildPowerWorkbench(rom.report,rom.bytes);}catch{/* Keep image and identity panels if a private layout fails. */}
   const device=rom.report.images?.find(x=>x.type===0&&x.vendor===0x10de);
   const policy=m?.policies.filter(p=>p.tgp&&p.unit==='W')??[];
-  return [{slot,rom,m,device:device?.device??null,segments:imageSegments(rom.report.images,rom.bytes.length),tgp:policy.length===1?policy[0]:null}];
+  return [{slot,rom,m,staticPower:staticPowerVisuals(rom.report,rom.bytes),device:device?.device??null,segments:imageSegments(rom.report.images,rom.bytes.length),tgp:policy.length===1?policy[0]:null}];
  });
 }
 export function sameClockLayout(entries){

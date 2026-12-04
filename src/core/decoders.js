@@ -118,7 +118,7 @@ function decodeToken(ctx,id,v,o,len){
  const emitG=(G,k,val,pp,sz,note='',source=BIT_SOURCE,target=null)=>add(G,prefix+k,val,pp,sz,note,target,source);
  const NS='Nouveau bios/',rd=(e,x,l,w)=>x+w<=l?(w===1?b[e+x]:w===2?u16(e+x):u32(e+x)):null,mvs=n=>(n/1000).toFixed(1)+' mV';
  function perfTable(t,upper=limit(t)){const src=NS+'perf.c',G='性能档位',fits=(p,n)=>inside(p,n)&&p+n<=upper;if(!fits(t,6))return;const ver=b[t],hdr=b[t+1];let cnt,len,snr,ssz;
-  if(ver===0x40){cnt=b[t+5];len=b[t+2];snr=b[t+4];ssz=b[t+3]}else if(ver>=0x20&&ver<0x40){cnt=b[t+2];len=b[t+3];snr=b[t+4];ssz=b[t+5]}else{emitG(G,'性能表 · 版本',`${hex(ver,2)}（公开代码未覆盖）`,t,8,'Nouveau 仅支持 0x20–0x3F 与 0x40；其余只保留原始字节，不做猜测',src);return}
+  if(ver===0x40){cnt=b[t+5];len=b[t+2];snr=b[t+4];ssz=b[t+3]}else if(ver>=0x20&&ver<0x40){cnt=b[t+2];len=b[t+3];snr=b[t+4];ssz=b[t+5]}else{emitG(G,'性能表 · 版本',`${hex(ver,2)}（公开代码未覆盖）`,t,6,'Nouveau 仅支持 0x20–0x3F 与 0x40；其余只保留原始字节，不做猜测',src);return}
   const stride=len+snr*ssz;if(hdr<6||!len||(snr&&!ssz)||!fits(t,hdr+cnt*stride)){warn('性能表长度非法');return}
   emitG(G,'性能表 · 表头',`版本 ${hex(ver,2)} · ${cnt} 个档位 · 每档 ${snr} 个子频率`,t,hdr,`表头 ${hdr} B；档位记录 ${len} B；子项 ${ssz} B`,src);
   for(let i=0;i<Math.min(cnt,64);i++){const e=t+hdr+i*stride,ps=b[e],L=`档位 ${i} · `;
@@ -204,7 +204,7 @@ function decodeToken(ctx,id,v,o,len){
     },BIT_SOURCE);
    }
   }
-  if(id==='P'&&v===1){ptr(0,4,'性能表','旧版',perfTable);ptr(4,4,'显存时序表','旧版',t=>extra.nested(t,'timing'));}
+  if(id==='P'&&v===1){ptr(0,4,'性能表','旧版',t=>perfTable(t));ptr(4,4,'显存时序表','旧版',t=>extra.nested(t,'timing'));}
  if(id==='S'&&[1,2].includes(v)){
   const names=v===2?['启动消息','版本字符串','版权信息','OEM 字符串','板卡厂商名称','板卡产品名称','板卡版本']:['启动消息','OEM 字符串','板卡厂商名称','板卡产品名称','板卡版本'];
   names.forEach((k,j)=>{const x=j*3,t=ptr(x,2,k+'指针'),m=field(x+2,1,k+'最大长度','固件声明的长度上限（字节），不是实际文本长度');

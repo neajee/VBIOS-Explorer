@@ -1,6 +1,7 @@
 name: Test and build
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -9,7 +10,44 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # On main, resolve the named branch through Git instead of relying on
+      # a possibly inconsistent event object ID. PRs retain exact-commit checkout.
+      - name: Checkout branch tip
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Checkout pull request revision
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify and report checked-out source
+        id: revision
+        shell: bash
+        env:
+          EVENT_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          echo "Event SHA: $EVENT_SHA"
+          echo "Actual Git SHA: $actual"
+          echo "sha=$actual" >> "$GITHUB_OUTPUT"
+          if [[ "$EVENT_NAME" == "pull_request" && "$actual" != "$EVENT_SHA" ]]; then
+            echo "::error::Pull request checkout revision mismatch"
+            exit 1
+          fi
+          if [[ "$actual" != "$EVENT_SHA" ]]; then
+            echo "::warning::Building branch tip, not the exact triggering commit."
+          fi
+          test -f package.json
+          test -f src/App.jsx
+          test -f build.toml
+          git log -1 --oneline
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -18,5 +56,6 @@ jobs:
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
-          name: VBIOS-Explorer
+          name: VBIOS-Explorer-${{ steps.revision.outputs.sha }}
           path: dist/index.html
+          if-no-files-found: error

@@ -15,7 +15,7 @@ test('Reversed memory frequency range never contributes valid timing coverage',(
  assert.equal(m.usedRanges,0);
  assert.deepEqual(m.invalidRanges,[{index:0,offset:226,lo:200,hi:100},{index:1,offset:268,lo:300,hi:200}]);
  for(const g of m.groups){assert.equal(g.good,0);assert.equal(g.invalid,2);assert.equal(g.state,'存在无效引用');}
- const bad=x.fields.filter(f=>f.value.includes('无效频段'));
+ const bad=x.fields.filter(f=>typeof f.value==='string'&&f.value.includes('无效频段'));
  assert.equal(bad.length,4);assert(bad.every(f=>f.target===null&&f.size===4));
 });
 test('Mixed valid and reversed intervals preserve only valid timing coverage',()=>{

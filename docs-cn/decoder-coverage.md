@@ -28,3 +28,7 @@
 - [Nova VBIOS](https://docs.kernel.org/gpu/nova/core/vbios.html)、[vbios.rs](https://github.com/torvalds/linux/blob/master/drivers/gpu/nova-core/vbios.rs)：NPDS、NPDE、FWSEC 逻辑偏移不计中间 EFI 镜像；只在识别到 FWSEC 镜像时使用现代地址映射，读取目录和描述符版本，不解析签名或执行微码。
 
 以上是按公开字段布局独立实现的 JavaScript 解析，不直接复制上游驱动代码。测试夹具覆盖结构偏移、镜像遍历和位域；真实 GP104 与现代固件样本仍需验证。DP 参数是固件声明，不能证明接口实际存在或协商速率。未完成完整 rnndb、现代描述符载荷及私有表格式支持。
+
+## 4.0.5 BIT P 深入解析
+
+参考 [envytools power.c](https://github.com/envytools/envytools/blob/master/nvbios/power.c) 和 [NVIDIA nvgpu bios.h](https://github.com/OE4T/linux-nvgpu/blob/patches-rel-36/drivers/gpu/nvgpu/include/nvgpu/bios.h)。新增独立 power-tables.js：温度传感器、温度通道、温度策略（1/32°C）、风扇曲线、VFE 0x30、vP-State 0x20、电压轨/设备/策略、功率拓扑及现代功率策略、LPWR 总索引及 GR/MS 位域。其他 envytools 已确认固定记录布局的低功耗、温度校正、泄漏、DI/DT 等表提供版本、表头、记录大小、数量和可展开原始记录，不虚构未公开物理语义。现代功率策略限制值及部分频率/比例编码仍保留原始单位，需按类型进一步确认。新增解析限制在相邻目录指针和文件边界内。真实 GP104 ROM 样本尚未验证。

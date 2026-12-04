@@ -1,5 +1,6 @@
 // Version-aware ROM subtable decoders, migrated from v3.1.
 import {hex} from './format.js';
+import {decodePowerSubtable} from './power-tables.js';
 /* Version-aware BIT decoder. Read-only; no script execution. */
 const perfNames=['性能状态表','显存频率表','显存时序微调表','功耗控制表','温度控制表','温度传感器表','散热器表','性能初始化脚本','连续虚拟分档表','Ventura 表','功率传感器表','功耗策略表','P-State 时钟范围表','电压频率表','虚拟 P-State 表','功耗拓扑表','漏电功耗表','性能测试规范表','温度通道表','温度校正表','温度策略表','P-State 显存频率表','风扇散热器表','风扇策略表','电流变化率 DI/DT 表','风扇测试表','电压轨表','电压设备表','电压策略表','低功耗总表','PCIe 低功耗表','PCIe 平台低功耗表','图形引擎低功耗表','显存系统低功耗表','显示引擎低功耗表','GC6 低功耗表','PSI 低功耗表','温度监测表','超频表','NVLink 低功耗表'];
 const BIT_SOURCE='NVIDIA BIT 公开规范';
@@ -173,7 +174,19 @@ function decodeToken(ctx,id,v,o,len){
   if(id==='P'&&v===2){
    const dec={0:perfTable,4:t=>extra.nested(t,'rammap'),8:t=>extra.nested(t,'timing'),12:voltTable,16:thermTable,32:vmapTable,40:extra.icc,44:powerTable,48:boostTable,52:cstepTable,56:vpstate,88:fanTable};
    const legacy={12:'电压表',32:'电压映射表',44:'功耗预算',48:'Boost 表',52:'时钟步进表',88:'风扇表'};
-   for(let j=0;j<perfNames.length&&has(j*4,4);j++){const x=j*4,fn=dec[x];ptr(x,4,perfNames[j],legacy[x]?`官方目录名；Nouveau 在该偏移采用 ${legacy[x]} 布局，只有版本匹配才展开`:(fn?'按子表版本展开':'官方目录已识别，子表格式暂未覆盖'),fn,BIT_SOURCE);}
+   // Bound each new decoder by the next distinct directory pointer; preserve original pointers.
+   const targets=[];for(let x=0;x+4<=len&&x<perfNames.length*4;x+=4){const a=u32(o+x);if(a&&ok(origin+a))targets.push(origin+a);}
+   const sorted=[...new Set(targets)].sort((a,b)=>a-b);
+   const bounded=t=>sorted.find(p=>p>t)??b.length;
+   const extraSlots=new Set([0x14,0x18,0x20,0x28,0x2c,0x38,0x3c,0x40,0x44,0x48,0x4c,0x50,0x54,0x5c,0x60,0x64,0x68,0x6c,0x70,0x74,0x78,0x7c,0x80,0x84,0x88,0x8c,0x90,0x94,0x98]);
+   for(let j=0;j<perfNames.length&&has(j*4,4);j++){const x=j*4,fn=dec[x],name=perfNames[j],ext=extraSlots.has(x);
+    ptr(x,4,name,ext?'按版本解析表头、记录及已确认字段':legacy[x]?`官方目录名；Nouveau 在该偏移采用 ${legacy[x]} 布局，只有版本匹配才展开`:fn?'按子表版本展开':'官方目录已识别，子表格式暂未覆盖',t=>{
+      const specialized=x===0x20&&b[t]===0x30||x===0x38&&b[t]===0x20||x===0x2c&&b[t]===0x30&&b[t+1]>=36&&b[t+2]>=46||x===0x28&&b[t]===0x20&&b[t+1]>=8&&b[t+2]>=21;
+      // Do not run an older decoder against a recognized modern layout.
+      if(ext&&(!fn||specialized)){decodePowerSubtable(ctx,x,t,name,bounded(t));return;}
+      if(fn)fn(t,name);
+    },BIT_SOURCE);
+   }
   }
   if(id==='P'&&v===1){ptr(0,4,'性能表','旧版',perfTable);ptr(4,4,'显存时序表','旧版',t=>extra.nested(t,'timing'));}
  if(id==='S'&&[1,2].includes(v)){

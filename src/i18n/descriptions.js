@@ -1,6 +1,9 @@
 // Translate complete technical phrases before generic terminology. Do not alter raw firmware strings.
 import {localize} from './index.js';
 const phrases={
+  "完整记录可展开查看；未知字段不赋予物理含义":"Expand to inspect the record; unknown fields are not assigned physical meaning",
+  "未支持的版本或布局；仅保留原始字节":"Unsupported version or layout; raw bytes retained",
+  "按版本解析表头、记录及已确认字段":"Decode header, records and verified fields by version",
 "镜像相对偏移": "Image-relative offset",
 "PCIR 相对偏移": "PCIR-relative offset",
 "固件声明，不是协商速率": "Firmware declaration, not negotiated link rate",

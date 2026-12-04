@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {decodePowerSubtable} from '../src/core/power-tables.js';
+import {parseROM} from '../src/core/parser.js';
+import {createTestROM} from './fixtures/rom.js';
+function fixture(slot,bytes,limit=bytes.length){
+ const b=Uint8Array.from(bytes),view=new DataView(b.buffer),fields=[];
+ const ctx={b,ok:(p,n=1)=>p>=0&&p+n<=b.length,u16:p=>view.getUint16(p,true),u32:p=>view.getUint32(p,true),add:(g,k,v,o,s,n,t,src)=>fields.push({k,v,o,s,n,src})};
+ const result=decodePowerSubtable(ctx,slot,0,'Test',limit);
+ return {result,fields,get:k=>fields.find(f=>f.k.endsWith(' · '+k))?.v};
+}
+test('thermal policy 1/32 degree and fan curve fields',()=>{
+ const x=new Uint8Array(26);x.set([16,4,22,1]);const v=new DataView(x.buffer);v.setUint16(6,94*32,true);v.setUint16(8,57*32,true);v.setUint16(10,94*32,true);v.setUint16(12,200,true);
+ const a=fixture(0x50,x);assert.equal(a.get('Temperature T0'),'94.00 °C');assert.equal(a.get('Sampling interval'),'200 ms');
+ const y=new Uint8Array(37);y.set([16,4,33,1]);y[21]=30;new DataView(y.buffer).setUint16(25,50*32,true);new DataView(y.buffer).setUint16(27,1200,true);
+ const f=fixture(0x5c,y);assert.equal(f.get('Curve 0 duty'),'30%');assert.equal(f.get('Curve 0 temperature'),'50.00 °C');assert.equal(f.get('Curve 0 speed'),'1200 RPM');
+});
+test('rail and PSV device decode microvolts and equation references',()=>{
+ const x=new Uint8Array(17);x.set([16,5,12,1,0]);new DataView(x.buffer).setUint32(5,800000,true);x[9]=3;
+ const a=fixture(0x68,x);assert.equal(a.get('Boot voltage'),'800000 µV (800.000 mV)');assert.equal(a.get('Reliability limit equation index'),'#3');
+ const y=new Uint8Array(28);y.set([16,4,24,1,2,1]);new DataView(y.buffer).setUint32(12,700000,true);assert.equal(fixture(0x6c,y).get('Minimum voltage'),'700000 µV (700.000 mV)');
+});
+test('low power MS features are explicit flags, not measured state',()=>{
+ const x=Uint8Array.from([16,7,8,1,0,100,0,45,0,0,0,1,0,2,0]);const a=fixture(0x84,x);assert.equal(a.get('MS clock gating'),'Enabled (1)');assert.equal(a.get('MS RPPG'),'Enabled (1)');assert.equal(a.get('Idle threshold'),'100 µs');
+});
+test('unknown version and cross-table boundary reject record decode',()=>{
+ const a=fixture(0x68,[17,5,7,1,0,0,0,0,0,0,0,0]);assert.equal(a.result,false);assert.equal(a.get('Boot voltage'),undefined);
+ assert.equal(fixture(0x68,[16,5,7,1,0,0,0,0,0,0,0,0],10).result,false);
+});
+test('known but unmapped low power structure preserves bounded records',()=>{const a=fixture(0x78,[16,4,3,2,1,2,3,4,5,6]);assert.equal(a.result,true);assert.equal(a.get('Record count'),2);assert.equal(a.fields.filter(f=>f.k.endsWith(' · Record')).length,2);});
+test('P token integrates thermal fields with exact file offset',()=>{
+ const b=createTestROM(),v=new DataView(b.buffer);b[0x10a]=4;b[0x10b]=0;b[0x10b]=(-b.slice(0x100,0x10c).reduce((a,x)=>a+x,0))&255;b.set([80,2,0x9c,0,0,5],0x11e);v.setUint32(0x550,0x700,true);b.set([16,4,22,1],0x700);v.setUint16(0x706,80*32,true);const r=parseROM(b);const f=r.fields.find(x=>x.key.endsWith('温度策略表 · Entry 0 · Temperature T0'));assert.equal(f?.value,'80.00 °C');assert.equal(f.offset,0x706);
+});

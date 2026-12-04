@@ -32,7 +32,7 @@ Screenshots from the built HTML in Chromium using a test-only synthetic fixture.
 - Automatic chart-only Overview: A/B/C comparison, firmware image layout, supported power limits, performance clock encodings and fan curves.
 - Horizontal record matrices with pinned headings, pagination and linked-record navigation.
 - Falcon firmware metadata, bounded candidate FUC5 instruction previews and classic initialization scripts (inspection only).
-- Hexadecimal viewer, byte inspection, offset jumps, byte search, A/B and A/C comparison, top-bar ROM selection and JSON export.
+- Hexadecimal viewer, byte inspection, offset jumps, byte search, A/B and A/C comparison, centered ROM dropdown and JSON export.
 - English and Simplified Chinese interface, light/dark themes. English decoder terminology coverage is incremental; unknown or untranslated legacy descriptions remain visible.
 - Worker-based parsing, file-size limits, pagination, and cancellable imports.
 

@@ -58,13 +58,22 @@ export default function App(){
  return <div className="app" data-language={lang} onDragEnter={e=>{if(Array.from(e.dataTransfer.types).includes('Files')){e.preventDefault();dragDepth.current++;setDragging(true);}}} onDragOver={e=>e.preventDefault()} onDragLeave={()=>{dragDepth.current=Math.max(0,dragDepth.current-1);if(!dragDepth.current)setDragging(false);}} onDrop={onFiles}>
   <header>
    <div className="brand"><div className="logo">V</div><strong>VBIOS Explorer</strong></div>
-   <div className="rom-nav" role="group" aria-label={lang==='zh'?'ROM 文件管理':'ROM file management'}>
-    <button className="primary import-action" title="Ctrl+O" onClick={()=>refA.current?.click()}>{a?(lang==='zh'?'更换基准 A':'Replace ROM A'):t('open')}</button>
-    <button className="rom-import" disabled={!a} onClick={()=>refB.current?.click()}>{b?t('replaceB'):t('importB')}</button>
-    <button className="rom-import" disabled={!a} onClick={()=>refC.current?.click()}>{c?t('replaceC'):t('importC')}</button>
+   <div className="rom-center">
+    <select className="rom-dropdown" aria-label={page==='概览'||!a?(lang==='zh'?'ROM 文件管理':'ROM file management'):page==='BIOS 对比'?t('compareTarget'):t('currentROM')}
+     value={!a||page==='概览'||page==='BIOS 对比'&&!roms[compareSlot]?'overview':page==='BIOS 对比'?compareSlot:selected}
+     onChange={e=>{
+      const v=e.target.value;
+      if(v.startsWith('import-')){({A:refA,B:refB,C:refC})[v.slice(7)]?.current?.click();return;}
+      if(v==='overview')return;
+      if(page==='BIOS 对比'){setPair(v);setRevision(x=>x+1);}else switchROM(v);
+     }}>
+     {(!a||page==='概览'||page==='BIOS 对比'&&!roms[compareSlot])&&<option value="overview" disabled>{!a?t('open')+' A':page==='BIOS 对比'?(lang==='zh'?'请选择对照 ROM':'Choose reference ROM'):(lang==='zh'?'概览对照':'Overview comparison')+' · '+loaded.map(([s])=>s).join(' / ')}</option>}
+     {a&&page!=='概览'&&<optgroup label={page==='BIOS 对比'?t('compareTarget'):t('currentROM')}>{loaded.filter(([s])=>page!=='BIOS 对比'||s!=='A').map(([s,rom])=><option key={s} value={s}>{page==='BIOS 对比'?'A ↔ '+s:'ROM '+s} · {rom.name}</option>)}</optgroup>}
+     <optgroup label={lang==='zh'?'导入 / 更换文件':'Import / replace files'}>
+      {['A','B','C'].map(s=><option key={s} value={'import-'+s} disabled={s!=='A'&&!a}>{roms[s]?(s==='A'?(lang==='zh'?'更换基准 A':'Replace ROM A'):t(s==='B'?'replaceB':'replaceC'))+' · '+roms[s].name:s==='A'?t('open')+' A':t(s==='B'?'importB':'importC')}</option>)}
+     </optgroup>
+    </select>
    </div>
-   <div className="grow"/>
-   {a&&page!=='概览'&&loaded.length>1&&<label className="rom-picker">{page==='BIOS 对比'?t('compareTarget'):t('currentROM')}<select aria-label={page==='BIOS 对比'?t('compareTarget'):t('currentROM')} value={page==='BIOS 对比'?compareSlot:selected} onChange={e=>{if(page==='BIOS 对比'){setPair(e.target.value);setRevision(x=>x+1);}else switchROM(e.target.value);}}>{loaded.filter(([s])=>page!=='BIOS 对比'||s!=='A').map(([s,rom])=><option key={s} value={s}>ROM {s} · {rom.name}</option>)}</select></label>}
    <Toolbar {...{lang,setLang,theme,setTheme}} canExport={Boolean(a)} onExport={exportJson}/>
    <input hidden type="file" accept=".rom,.bin,.bios,.dat" ref={refA} onChange={e=>{load('A',e.target.files[0]);e.target.value='';}}/>
    <input hidden type="file" accept=".rom,.bin,.bios,.dat" ref={refB} onChange={e=>{load('B',e.target.files[0]);e.target.value='';}}/>

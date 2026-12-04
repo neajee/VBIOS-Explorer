@@ -6,6 +6,8 @@
 
 A lightweight, open-source GPU VBIOS workbench built with **React, JavaScript, and Vite**. Analyze firmware locally in your browser, with no account, backend, or ROM uploads. The production build is a single self-contained HTML file.
 
+**Release:** [v4.1.0 — single-file HTML](https://github.com/neajee/VBIOS-Explorer/releases/tag/v4.1.0) · [Release notes](docs-cn/release-v4.1.0.md)
+
 ## Screenshots
 
 **Light theme**
@@ -22,7 +24,10 @@ Screenshots from the built HTML in Chromium using a test-only synthetic fixture.
 
 - NVIDIA PCI option ROM, BIT and DCB inspection, with file offsets and source references.
 - Memory types, straps, clock tables, timings, voltage, power and thermal settings where layouts are supported.
-- Falcon firmware metadata and selected initialization-script opcodes (inspection only).
+- Extended Pascal power and memory structures, modern VFE layouts and RTX 5060 image mapping.
+- Overview visual analysis: explicit VFE evaluation, curves, dependency graph, fan points and candidate power topology.
+- Horizontal record matrices with pinned headings, pagination and linked-record navigation.
+- Falcon firmware metadata, bounded candidate FUC5 instruction previews and classic initialization scripts (inspection only).
 - Hexadecimal viewer, byte inspection, offset jumps, byte search, two-ROM comparison and JSON export.
 - English and Simplified Chinese interface, light/dark themes. English decoder terminology coverage is incremental; unknown or untranslated legacy descriptions remain visible.
 - Worker-based parsing, file-size limits, pagination, and cancellable imports.
@@ -65,7 +70,7 @@ netlify.toml    Netlify deployment configuration
 
 ## Scope and safety
 
-This is a read-only research tool, not a flashing utility, signature verifier, or physical GPU/fuse detector. It does not execute firmware instructions. A valid checksum or in-range pointer does not establish authenticity or hardware capability. Unsupported and private structures remain undecoded. Pascal and newer firmware layouts still need real-ROM validation. AMD and Intel decoders are not implemented.
+This is a read-only research tool, not a flashing utility, signature verifier, or physical GPU/fuse detector. It does not execute firmware instructions. A valid checksum or in-range pointer does not establish authenticity or hardware capability. Unsupported and private structures remain undecoded. Selected Pascal and newer layouts have been tested on real ROMs; private field meanings and untested layouts remain unresolved. AMD and Intel decoders are not implemented.
 
 ROM bytes stay in memory; only language and theme preferences are stored locally. The production HTML includes a restrictive CSP. See [SECURITY.md](SECURITY.md) for limitations.
 

@@ -1,4 +1,4 @@
-name: Verified single-file release v4.0.10
+name: Verified single-file release v4.1.0
 on:
   push:
     branches: [main]
@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      TAG: v4.0.10
+      TAG: v4.1.0
     steps:
       # checkout@v4 initializes SHA-1 by default. Match the event object format.
       # Fetch the exact event commit, including the PR merge commit when applicable.
@@ -64,6 +64,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          test "v$(node -p 'require("./package.json").version')" = "$TAG"
+          test -s docs-cn/release-v4.1.0.md
           existing="$(git ls-remote --tags origin "refs/tags/$TAG")"
           if [[ -n "$existing" ]]; then
             echo "::error::Tag $TAG already exists; refusing to overwrite"
@@ -135,7 +137,7 @@ jobs:
           git tag "$TAG" "$FINAL_SHA"
           gh auth setup-git
           git push origin "refs/tags/$TAG"
-          gh release create "$TAG" "$RUNNER_TEMP/VBIOS-Explorer.html" --repo "$GITHUB_REPOSITORY" --verify-tag --title "VBIOS Explorer v4.0.10" --notes "Pascal clock domain and programming tables, memory clock 0x11 read/write and strap fields, skipped P-state records. Validated in Chromium using a file URL with networking disabled."
+          gh release create "$TAG" "$RUNNER_TEMP/VBIOS-Explorer.html" --repo "$GITHUB_REPOSITORY" --verify-tag --title "VBIOS Explorer v4.1.0" --notes-file docs-cn/release-v4.1.0.md
           test "$(git ls-remote origin "refs/tags/$TAG" | cut -f1)" = "$FINAL_SHA"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName,url,assets > "$RUNNER_TEMP/release.json"
           node -e 'const r=require(process.argv[1]); if(r.assets.length!==1||r.assets[0].name!=="VBIOS-Explorer.html")process.exit(1); console.log(r)' "$RUNNER_TEMP/release.json"

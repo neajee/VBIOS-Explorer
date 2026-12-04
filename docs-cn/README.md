@@ -4,6 +4,8 @@
 
 基于 React、JavaScript 与 Vite 的开源 GPU VBIOS 查看工具。ROM 在浏览器本地读取和解析，无需账号、后端或物理显卡。生产构建输出单个 HTML 文件。
 
+**版本：** [v4.1.0 单文件 HTML](https://github.com/neajee/VBIOS-Explorer/releases/tag/v4.1.0) · [版本更新说明](release-v4.1.0.md)
+
 ## 界面截图
 
 **浅色主题**
@@ -20,7 +22,10 @@
 
 - PCI Option ROM、UEFI、BIT Token 与 DCB 表解析。
 - 已知版本的显存类型、Strap、频率、时序、PLL、电压、功耗、温控、GPIO 等数据。
-- Falcon 微码目录和部分初始化脚本静态查看。
+- GP104 性能功耗深度结构、Ada/Blackwell VFE 以及 RTX 5060 镜像映射。
+- 概览可视化分析：VFE 方程、扫值曲线、依赖图、风扇曲线与候选功耗拓扑。
+- 同类记录横排、固定行列标题、分页与跨表关联跳转。
+- Falcon 微码目录、候选 FUC5 指令预览及经典初始化脚本静态查看。
 - 十六进制查看、地址跳转、字节搜索、双 ROM 对比与 JSON 导出。
 - 简体中文和 English 界面、深浅色主题；英文解析术语仍在扩充。
 - Web Worker、32 MiB 文件限制、30 秒解析超时及分页。

@@ -28,6 +28,9 @@ try{
  await page.goto(pathToFileURL(html).href);
  assert.equal(new URL(page.url()).protocol,'file:');
  await page.locator('.empty').waitFor();
+ assert.equal(await page.locator('header .sub, aside .sidefoot, main .tag').count(),0);
+ assert.equal(await page.locator('header .brand strong').textContent(),'VBIOS Explorer');
+ console.log('PASS: no redundant branding or privacy labels');
  assert.equal(await page.getByRole('button',{name:/^Demo$|^演示$/}).count(),0);
  assert.equal(await page.locator('aside .sym').count(),0);
  assert.equal(await page.locator('header .chips').count(),0);

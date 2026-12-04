@@ -50,7 +50,7 @@ export default function App(){
  const sub=!a?t('intro'):page==='十六进制'?t('hexIntro'):page==='BIOS 对比'?t('compareIntro'):a.name;
  return <div className="app" onDragEnter={e=>{if(Array.from(e.dataTransfer.types).includes('Files')){e.preventDefault();dragDepth.current++;setDragging(true);}}} onDragOver={e=>e.preventDefault()} onDragLeave={()=>{dragDepth.current=Math.max(0,dragDepth.current-1);if(!dragDepth.current)setDragging(false);}} onDrop={onFiles}>
   <header>
-   <div className="brand"><div className="logo">V</div><div><strong>VBIOS Explorer</strong><div className="sub">{lang==='zh'?'NVIDIA 固件语义解析器 · 只读':'NVIDIA firmware explorer · Read-only'}</div></div></div>
+   <div className="brand"><div className="logo">V</div><strong>VBIOS Explorer</strong></div>
    {a&&<button className="primary import-action" title="Ctrl+O" onClick={()=>refA.current?.click()}>{t('open')}</button>}
    <div className="grow"/>
    <select aria-label="Language" value={lang} onChange={e=>setLang(e.target.value)}><option value="en">English</option><option value="zh">简体中文</option></select>
@@ -60,9 +60,9 @@ export default function App(){
    <input hidden type="file" accept=".rom,.bin,.bios,.dat" ref={refB} onChange={e=>{load('B',e.target.files[0]);e.target.value='';}}/>
   </header>
   <div className="shell">
-   <aside><nav aria-label={t('resultGroup')}>{sections.map(([label,items])=><div className="navgroup" key={label||'overview'}>{label&&<div className="label">{t(label)}</div>}{items.filter(p=>!a||!optional.has(p)||counts.get(p)||p===page).map(p=><button key={p} title={groupName(lang,p)} className={'nav'+(page===p?' active':'')} aria-current={page===p?'page':undefined} disabled={!a&&p!=='概览'} onClick={()=>{go(p);setRevision(r=>r+1);}}><span className="navname">{groupName(lang,p)}</span>{p!=='概览'&&counts.get(p)>0&&<span className="num">{counts.get(p)}</span>}</button>)}</div>)}</nav><div className="sidefoot"><div className="st"><span className="dot"/>{t('readonly')}</div>{t('localNote')}</div></aside>
+   <aside><nav aria-label={t('resultGroup')}>{sections.map(([label,items])=><div className="navgroup" key={label||'overview'}>{label&&<div className="label">{t(label)}</div>}{items.filter(p=>!a||!optional.has(p)||counts.get(p)||p===page).map(p=><button key={p} title={groupName(lang,p)} className={'nav'+(page===p?' active':'')} aria-current={page===p?'page':undefined} disabled={!a&&p!=='概览'} onClick={()=>{go(p);setRevision(r=>r+1);}}><span className="navname">{groupName(lang,p)}</span>{p!=='概览'&&counts.get(p)>0&&<span className="num">{counts.get(p)}</span>}</button>)}</div>)}</nav></aside>
    <main ref={mainRef}><div className="wrap">
-    <div className="topline"><div><h1>{a?groupName(lang,page):t('title')}</h1><p className="muted">{sub}</p></div><span className="tag">● {t('readOnlyMode')}</span></div>
+    <div className="topline"><div><h1>{a?groupName(lang,page):t('title')}</h1><p className="muted">{sub}</p></div></div>
     {(busy.A||busy.B)&&<p role="status" className="warning">{t('loading')} {busy.A?'A':''} {busy.B?'B':''}</p>}
     {error&&<p role="alert" className="warning">{error}</p>}
     {!a?<section className="empty"><div><div className="big">▧</div><h2>{t('empty')}</h2><p className="muted">{t('hint')}</p><div className="actions" style={{justifyContent:'center',marginTop:18}}><button className="primary" onClick={()=>refA.current?.click()}>{t('open')}</button></div></div></section>:page==='十六进制'?<HexView key={revision} rom={a} {...{lang,offset,setOffset,selection,setSelection}}/>:page==='BIOS 对比'?<Compare key={revision} {...{a,b,lang,jump}} openB={()=>refB.current?.click()}/>:<>

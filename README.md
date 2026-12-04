@@ -25,7 +25,7 @@ Screenshots from the built HTML in Chromium using a test-only synthetic fixture.
 - NVIDIA PCI option ROM, BIT and DCB inspection, with file offsets and source references.
 - Memory types, straps, clock tables, timings, voltage, power and thermal settings where layouts are supported.
 - Extended Pascal power and memory structures, modern VFE layouts and RTX 5060 image mapping.
-- Overview visual analysis: explicit VFE evaluation, curves, dependency graph, fan points and candidate power topology.
+- Automatic, chart-only Overview: ROM image layout, field distribution, supported single-variable VFE curves, fan points and candidate power topology.
 - Horizontal record matrices with pinned headings, pagination and linked-record navigation.
 - Falcon firmware metadata, bounded candidate FUC5 instruction previews and classic initialization scripts (inspection only).
 - Hexadecimal viewer, byte inspection, offset jumps, byte search, two-ROM comparison and JSON export.

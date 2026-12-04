@@ -5,7 +5,6 @@ import {translateDescription} from '../i18n/descriptions.js';
 import {groupTables,groupRecords,tokenParts,isUnknown,isNull,isDecoded} from '../core/grouping.js';
 import Modal from './Modal.jsx';
 import RecordMatrix from './RecordMatrix.jsx';
-import PowerWorkbench from './PowerWorkbench.jsx';
 import {recordMatrices} from '../core/record-matrix.js';
 import {displayName,displayValue,isDirectoryPointer} from '../core/display-values.js';
 const LIMIT=80;
@@ -48,7 +47,7 @@ function Details({groups,initial,initialRecord='',lang,jump,close,follow,query:i
  <div className="modal-foot pager actions"><button disabled={!p} onClick={()=>setPage(p-1)}>{t('prev')}</button><button disabled={(p+1)*LIMIT>=items.length} onClick={()=>setPage(p+1)}>{t('next')}</button><span className="muted">{items.length?p*LIMIT+1:0}–{Math.min((p+1)*LIMIT,items.length)} / {items.length}</span></div></>}
  </Modal>;
 }
-export default function Fields({fields,allFields,lang,jump,section,report,bytes}){
+export default function Fields({fields,allFields,lang,jump,section}){
  const t=k=>tr(lang,k),[query,setQuery]=useState(''),[mode,setMode]=useState('valid'),[active,setActive]=useState(null);
  const groups=useMemo(()=>{
   if(section==='BIT 数据表')return fields.map((f,i)=>{const id=f.key.match(/^(\S) · /)?.[1],children=id?allFields.filter(x=>tokenParts(x)?.[1]===id):[],g={id:'bit-'+i,title:f.key,token:'',items:[{field:f,record:'Header',leaf:f.key}],offset:f.target??f.offset,pointer:f};return {...g,children:groupTables(children)};});
@@ -59,11 +58,11 @@ export default function Fields({fields,allFields,lang,jump,section,report,bytes}
  // Map an exact record start to a stable table/record selection; otherwise use the hex viewer.
  const targets=useMemo(()=>{const m=new Map();for(const g of groupTables(allFields)){for(const i of g.items){const f=i.field;if(f.offset!=null&&i.record!=='Header'&&i.record!=='Pointers'&&!m.has(f.offset))m.set(f.offset,{g,record:i.record});}}return m;},[allFields]);
  const follow=offset=>{if(!Number.isSafeInteger(offset))return;const hit=targets.get(offset);if(hit){setActive({groups:[hit.g],initial:hit.g.id,initialRecord:hit.record,query:''});}else{setActive(null);jump(offset);}};
- return <>{section==='概览'&&report&&bytes&&<PowerWorkbench {...{report,bytes,lang}} navigate={follow}/>}<section className="box"><div className="bhead"><h2>{t('tableDirectory')} · {filtered.length}</h2><div className="grow"/><input className="search" aria-label={t('search')} placeholder={t('search')} value={query} onChange={e=>setQuery(e.target.value)}/><div className="seg">{modes.map(k=><button key={k} className={mode===k?'on':''} aria-pressed={mode===k} onClick={()=>setMode(k)}>{t(k)}</button>)}</div></div>
+ return <section className="box"><div className="bhead"><h2>{t('tableDirectory')} · {filtered.length}</h2><div className="grow"/><input className="search" aria-label={t('search')} placeholder={t('search')} value={query} onChange={e=>setQuery(e.target.value)}/><div className="seg">{modes.map(k=><button key={k} className={mode===k?'on':''} aria-pressed={mode===k} onClick={()=>setMode(k)}>{t(k)}</button>)}</div></div>
  <div className="scroll"><table className="table-directory"><colgroup><col style={{width:'48%'}}/><col style={{width:'32%'}}/><col/></colgroup><thead><tr>{['tableName','tableSummary','fieldCount'].map(k=><th key={k} scope="col">{t(k)}</th>)}</tr></thead><tbody>{filtered.map(g=>{
   const count=g.items.length+(g.children??[]).reduce((n,x)=>n+x.items.length,0),version=g.items.find(x=>/Table version|表版本| · 版本$/.test(x.field.key))?.field.value,summary=version??(g.pointer?displayValue(lang,g.pointer):g.items.length===1?displayValue(lang,g.items[0].field):g.token||'—');
   return <tr key={g.id} className="table-row" tabIndex={0} onClick={()=>open(g)} onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open(g);}}}><td><button className="table-name" onClick={e=>{e.stopPropagation();open(g);}}>{caption(lang,g)}<span aria-hidden="true"> ↗</span></button></td><td className="val">{summary}</td><td>{count.toLocaleString()} <span className="muted">{t('fieldCount')}</span></td></tr>;
  })}</tbody></table>{!filtered.length&&<p className="empty-small">{t('noResults')}</p>}</div>
  {active&&<Details key={active.initial+'|'+(active.initialRecord??'')} {...active} {...{lang,jump,follow}} close={()=>setActive(null)}/>}
- </section></>;
+ </section>;
 }

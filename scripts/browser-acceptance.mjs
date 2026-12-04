@@ -56,20 +56,23 @@ try{
  assert.equal(await page.getByRole('button',{name:'导入 ROM',exact:true}).count(),1);
  assert.equal(await page.getByRole('button',{name:'导出 JSON',exact:true}).count(),0);
  await load(0,0);
- await directory().first().waitFor({timeout:15000});
+ await page.locator('.overview-dashboard').waitFor({timeout:15000});
  assert.equal(await page.locator('.overview-cards .card').count(),7);
- // The overview owns all analysis visualizations; raw power tables remain separate.
- assert.equal(await page.locator('.power-workbench').count(),1);
- const visual=page.locator('.power-workbench');
- await visual.locator('button[aria-expanded]').click();
- assert.equal(await visual.locator('.power-tabs button').count(),6);
- await visual.locator('.power-tabs button').last().click();
- await visual.locator('.power-scroll table').waitFor();
+ // The loaded overview is a passive dashboard, including on ROMs without BIT P.
+ const passive=async()=>{
+  assert.equal(await page.locator('main table, main button, main input, main select, main details, main [role=button], main a[href], main [tabindex]').count(),0);
+  assert.ok(await page.locator('.overview-panel').count()>=3);
+  assert.ok(await page.locator('.overview-image-strip > div').count()>0);
+  assert.ok(await page.locator('.overview-bars .overview-bar-row').count()>0);
+ };
+ await passive();
+ if(screenshots){await mkdir('docs/screenshots',{recursive:true});await page.screenshot({path:'docs/screenshots/overview.png',animations:'disabled'});}
  await nav('性能 / 功耗').click();
- assert.equal(await page.locator('.power-workbench').count(),0);
+ assert.equal(await page.locator('.overview-dashboard').count(),0);
+ assert.equal(await page.locator('main .table-directory').count(),1);
  await nav('概览').click();
- assert.equal(await page.locator('.power-workbench').count(),1);
- console.log('PASS: visual analysis in overview only; power page retains raw directory');
+ await passive();
+ console.log('PASS: automatic overview charts, zero controls/tables; raw directory remains in power page');
  const sizes=await page.locator('.overview-cards .card').evaluateAll(cards=>cards.map(c=>({w:c.offsetWidth,h:c.offsetHeight})));
  assert.ok(sizes.every(s=>Math.abs(s.w-sizes[0].w)<=1&&Math.abs(s.h-sizes[0].h)<=1&&s.h<=100));
  assert.equal(await page.locator('main .foot').count(),0);

@@ -32,7 +32,7 @@ export function decodeClockTable(ctx,t,name,kind,limit){
    f('编程类型',({0:'主时钟比例',1:'主时钟查表',2:'从时钟',15:'禁用'})[ty]??hex(ty,2),0);f('时钟源',({0:'PLL',1:'单一时钟源',2:'FLL'})[source]??hex(source,2),0);
    f('最高频率',u16(p+1)+' MHz',1,2);f('超频使能',(flag&128)?'启用':'禁用',0);
    if(source===0){f('PLL 索引',idx(b[p+3]),3);f('频率步进',b[p+4]+' MHz',4);}
-   if(ty===0||ty===1){for(let j=0;j<sc;j++){const z=p+r+j*ss;if(b[z]===255)continue;put(L+'从时钟 '+j+' · 时钟域索引',idx(b[z]),z,1,'clock-domain',b[z]);put(L+'从时钟 '+j+' · '+(ty===0?'比例编码':'频率'),ty===0?b[z+1]:(u16(z+1)&16383)+' MHz',z+1,ty===0?1:2);}
+   if(ty===0||ty===1){for(let j=0;j<sc;j++){const z=p+r+j*ss;if(b[z]===255){put(L+'从时钟 '+j+' · 时钟域索引','禁用 (0xFF)',z,1);put(L+'从时钟 '+j+' · 原始记录',ss+' B',z,ss);continue;}put(L+'从时钟 '+j+' · 时钟域索引',idx(b[z]),z,1,'clock-domain',b[z]);put(L+'从时钟 '+j+' · '+(ty===0?'比例编码':'频率'),ty===0?b[z+1]:(u16(z+1)&16383)+' MHz',z+1,ty===0?1:2);if(ty===0)put(L+'从时钟 '+j+' · 未确认字节',hex(b[z+2],2),z+2);put(L+'从时钟 '+j+' · 原始记录',ss+' B',z,ss);}
     for(let j=0;j<vc;j++){const z=p+r+sc*ss+j*vs;put(L+'电压轨 '+j+' · VFE 方程索引',idx(b[z]),z,1,'vfe-equation',b[z]);if(source===2)put(L+'电压轨 '+j+' · FLL 增益方程索引',idx(b[z+1]),z+1,1,'vfe-equation',b[z+1]);}
    }
   }
